@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here.
 
+## 8.1.0 - Unreleased
+
+### Added
+
+- The `savingTranslations` model event, fired at the start of `save()`, before `saving` and before the staged translations are collected. Translations a listener or observer stages are written by that same save, on every strategy. It cannot stop the save. Observers handle it with a `savingTranslations()` method.
+- `isTranslatableField(string $field)`: whether a field is one of the model's translated fields.
+
 ## 8.0.1 - 2026-11-19
 
 ### Changed
