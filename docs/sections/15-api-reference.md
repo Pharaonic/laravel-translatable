@@ -14,6 +14,7 @@
 | `hasCompleteTranslation(string $locale)` | Whether every required field has a value | `bool` |
 | `missingTranslations(string $locale)` | Required fields without a value | `array` |
 | `translationProgress(string $locale)` | Percentage of required fields with a value | `int` |
+| `isTranslatableField(string $field)` | Whether the field is translated | `bool` |
 
 ### Writing
 
