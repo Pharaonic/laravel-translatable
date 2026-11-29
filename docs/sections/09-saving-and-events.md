@@ -30,6 +30,28 @@ protected $listen = [
 ];
 ```
 
+### Before Translations Are Saved
+
+`save()` fires the `savingTranslations` model event first, before `saving` and before it collects the staged translations. Translations staged there are written by the same save, so a field derived from another one stays in step. It can't stop the save; use `saving` for that.
+
+```php title="app/Observers/PageObserver.php"
+use App\Models\Page;
+
+class PageObserver
+{
+    public function savingTranslations(Page $page): void
+    {
+        foreach ($page->getTranslations('title') as $locale => $title) {
+            if ($page->getTranslation('summary', $locale) === null) {
+                $page->setTranslation('summary', $locale, $title);
+            }
+        }
+    }
+}
+```
+
+Register it with `Page::observe(PageObserver::class)`, or listen to `eloquent.savingTranslations: App\Models\Page`. Like every model event, it doesn't fire inside `Model::withoutEvents()`.
+
 ### Custom Fallbacks
 
 Bind your own `FallbackPolicy` to decide which locales a displayed value may fall back to. `chain()` returns the requested locale first, then its fallbacks in order.
