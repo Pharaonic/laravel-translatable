@@ -35,6 +35,15 @@ trait Translatable
     /** @var list<string>|null */
     private ?array $loadedTranslationLocales = null;
 
+    /**
+     * Observers may define savingTranslations(): it runs at the start of save(),
+     * before "saving", and translations it sets are written by that same save.
+     */
+    public function initializeTranslatable(): void
+    {
+        $this->addObservableEvents('savingTranslations');
+    }
+
     public static function bootTranslatable(): void
     {
         static::saving(function (Model $model) {
@@ -48,6 +57,14 @@ trait Translatable
         static::deleted(function (Model $model) {
             self::translatableService()->onDeleted($model);
         });
+    }
+
+    /**
+     * Whether the field is one of the model's translated fields.
+     */
+    public function isTranslatableField(string $field): bool
+    {
+        return self::translatableService()->isField($this, $field);
     }
 
     // ---------------------------------------------------------------- reading
@@ -416,6 +433,9 @@ trait Translatable
      */
     public function save(array $options = [])
     {
+        // Before the staged translations are collected, so listeners can still stage more.
+        $this->fireModelEvent('savingTranslations', false);
+
         return self::translatableService()->save($this, $options, function (array $options) {
             return parent::save($options);
         });

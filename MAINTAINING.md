@@ -21,7 +21,7 @@ None. The package is Eloquent glue.
 Configuration keys (`translatable.*`), publish tags (`pharaonic`, `laravel-translatable`, `translatable-config`, `translatable-stubs`), the stub names in `stubs/`, and the `make:translatable`, `translatable:inspect`, `translatable:make-schema`, `translatable:migrate`, `translatable:verify` and `translatable:rollback` commands are public API.
 
 - The configuration lives at `config/translatable.php` under `translatable.*`, not `pharaonic.translatable`: the owner's v3 specification fixed `config('translatable.strategy')`. The legacy `Pharaonic.translatable.default` key is not read.
-- The `Translatable` trait's public methods and scopes, the three marker interfaces, `FallbackPolicy`, the `ResolvedTranslation`, `LocaleTranslation` and `MigrationReport` data classes, the events in `src/Events`, and the exceptions in `src/Exceptions`. Classes marked `@internal` are not.
+- The `Translatable` trait's public methods and scopes, the `savingTranslations` model event (fired first in `save()`, before the patch is collected), the three marker interfaces, `FallbackPolicy`, the `ResolvedTranslation`, `LocaleTranslation` and `MigrationReport` data classes, the events in `src/Events`, and the exceptions in `src/Exceptions`. Classes marked `@internal` are not.
 - The 2.x table conventions: `getTranslatableModel()`, `getTranslatableField()`, the `locale` column and the `$translationsKey` payload key (default `locale`).
 
 ## Package-specific constraints
