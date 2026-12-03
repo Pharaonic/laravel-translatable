@@ -132,7 +132,11 @@ Operators: `=`, `!=`, `<>`, `<`, `>`, `<=`, `>=`, `like`, `not like`. Results ar
 
 ## Events
 
-`TranslationSet` (model, field, locale, value, previous) and `TranslationRemoved` (model, field, locale, previous) fire once per stored change after the save's transaction commits; `TranslationsMigrated` after `translatable:migrate --apply`. All in `Pharaonic\Laravel\Translatable\Events`. Bind `Contracts\FallbackPolicy` for a custom fallback chain.
+`TranslationSet` (model, field, locale, value, previous) and `TranslationRemoved` (model, field, locale, previous) fire once per stored change after the outermost transaction on the model's connection commits, and are dropped when it rolls back; `TranslationsMigrated` after `translatable:migrate --apply`. `config('translatable.events')` set to `false` turns all three off; `Model::withoutTranslationEvents(fn () => ...)` silences the changes made in the callback (it returns the callback's result); saving inside `Model::withoutEvents()` dispatches none either. All in `Pharaonic\Laravel\Translatable\Events`. Bind `Contracts\FallbackPolicy` for a custom fallback chain.
+
+## Messages
+
+Exceptions and Artisan output are translated in English and Arabic under the `translatable` namespace and follow `App::getLocale()`, falling back to English. Override them by publishing with `--tag=translatable-translations`. Assert on exception classes, not messages.
 
 ## Commands
 
