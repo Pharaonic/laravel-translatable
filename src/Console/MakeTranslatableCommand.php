@@ -13,6 +13,7 @@ use Pharaonic\Laravel\Translatable\Console\Concerns\ReadsLocales;
 use Pharaonic\Laravel\Translatable\Data\TranslationDefinition;
 use Pharaonic\Laravel\Translatable\Resolution\LocaleColumnMapper;
 use Pharaonic\Laravel\Translatable\Resolution\StrategyResolver;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 
 /**
  * A translatable model, its translation model for the table strategy and, with
@@ -51,7 +52,7 @@ class MakeTranslatableCommand extends Command
         $name = $this->argument('name');
 
         if (! is_string($name) || preg_match('/^[A-Z][A-Za-z0-9]*(\/[A-Z][A-Za-z0-9]*)*$/', $name) !== 1) {
-            $this->error('The name must be StudlyCase segments separated by "/", e.g. Post or Blog/Post.');
+            $this->error(MessageFormatter::format('console.invalid_name'));
 
             return 1;
         }
@@ -59,7 +60,7 @@ class MakeTranslatableCommand extends Command
         $chosen = array_values(array_filter(array_keys(self::MARKERS), fn (string $strategy): bool => $this->option($strategy) === true));
 
         if (count($chosen) > 1) {
-            $this->error('Choose at most one of --table, --json and --columns.');
+            $this->error(MessageFormatter::format('console.one_strategy_option'));
 
             return 1;
         }
@@ -67,7 +68,7 @@ class MakeTranslatableCommand extends Command
         $strategy = $chosen[0] ?? Config::get('translatable.strategy') ?? 'table';
 
         if (! is_string($strategy) || ! in_array($strategy, StrategyResolver::STRATEGIES, true)) {
-            $this->error('config("translatable.strategy") must be table, json or columns.');
+            $this->error(MessageFormatter::format('console.invalid_default_strategy'));
 
             return 1;
         }
@@ -83,7 +84,7 @@ class MakeTranslatableCommand extends Command
         $appPath = $this->laravel->make('path');
 
         if (! is_string($appPath)) {
-            $this->error('The application path is not available.');
+            $this->error(MessageFormatter::format('console.no_app_path'));
 
             return 1;
         }
@@ -130,8 +131,8 @@ class MakeTranslatableCommand extends Command
         }
 
         $this->line($marker === null
-            ? "The model follows config(\"translatable.strategy\") ({$strategy})."
-            : "The model always uses the {$strategy} strategy ({$marker}).");
+            ? MessageFormatter::format('console.follows_config', ['strategy' => $strategy])
+            : MessageFormatter::format('console.uses_strategy', ['strategy' => $strategy, 'marker' => $marker]));
 
         return $ok ? 0 : 1;
     }
@@ -162,14 +163,14 @@ class MakeTranslatableCommand extends Command
     private function put(string $path, string $contents): bool
     {
         if (File::exists($path)) {
-            $this->error("[{$path}] already exists; it was not changed.");
+            $this->error(MessageFormatter::format('console.file_exists_unchanged', ['path' => $path]));
 
             return false;
         }
 
         File::ensureDirectoryExists(dirname($path));
         File::put($path, $contents);
-        $this->info("Created [{$path}].");
+        $this->info(MessageFormatter::format('console.created', ['path' => $path]));
 
         return true;
     }
