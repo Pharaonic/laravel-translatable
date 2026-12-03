@@ -16,6 +16,7 @@ use Pharaonic\Laravel\Translatable\Data\TranslationPatchSet;
 use Pharaonic\Laravel\Translatable\Exceptions\UnsupportedTranslationQueryException;
 use Pharaonic\Laravel\Translatable\Query\TranslationScopes;
 use Pharaonic\Laravel\Translatable\Strategies\TableStrategy;
+use Pharaonic\Laravel\Translatable\Support\EventSwitch;
 use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 use Pharaonic\Laravel\Translatable\Support\Translator;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -60,6 +61,23 @@ trait Translatable
         static::deleted(function (Model $model) {
             self::translatableService()->onDeleted($model);
         });
+    }
+
+    /**
+     * Run the callback without dispatching TranslationSet, TranslationRemoved or
+     * TranslationsMigrated for the changes it makes, even when their transaction
+     * commits after the callback returned. Scopes nest; the previous state comes
+     * back when the callback throws. Model events and other packages' events
+     * are not affected.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public static function withoutTranslationEvents(callable $callback): mixed
+    {
+        return EventSwitch::suppress($callback);
     }
 
     /**
