@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Pharaonic\Laravel\Translatable;
 
+use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Support\ServiceProvider;
 use Pharaonic\Laravel\Translatable\Console\InspectTranslationsCommand;
 use Pharaonic\Laravel\Translatable\Console\MakeTranslatableCommand;
@@ -32,12 +36,14 @@ use Pharaonic\Laravel\Translatable\Strategies\TableStrategy;
 use Pharaonic\Laravel\Translatable\Support\CastResolver;
 use Pharaonic\Laravel\Translatable\Support\FallbackResolver;
 use Pharaonic\Laravel\Translatable\Support\SchemaInspector;
+use Pharaonic\Laravel\Translatable\Support\Transactions;
 use Pharaonic\Laravel\Translatable\Support\Translator;
 
 class TranslatableServiceProvider extends ServiceProvider
 {
     /**
-     * Stateless services; class metadata caches only, never model or request state.
+     * Stateless services with class metadata caches only, never model or request
+     * state. Transactions holds callbacks only until their transaction ends.
      */
     private const SINGLETONS = [
         StrategyResolver::class,
@@ -60,6 +66,7 @@ class TranslatableServiceProvider extends ServiceProvider
         Migrator::class,
         SchemaGenerator::class,
         Stubs::class,
+        Transactions::class,
     ];
 
     public function register(): void
@@ -78,6 +85,14 @@ class TranslatableServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'translatable');
+
+        $events = $this->app->make('events');
+
+        if ($events instanceof Dispatcher) {
+            $events->listen(TransactionBeginning::class, fn (TransactionBeginning $event) => Translator::transactions()->began($event));
+            $events->listen(TransactionCommitted::class, fn (TransactionCommitted $event) => Translator::transactions()->committed($event));
+            $events->listen(TransactionRolledBack::class, fn (TransactionRolledBack $event) => Translator::transactions()->rolledBack($event));
+        }
 
         if (! $this->app->runningInConsole()) {
             return;

@@ -12,7 +12,9 @@ use Pharaonic\Laravel\Translatable\Data\MigrationReport;
 use Pharaonic\Laravel\Translatable\Events\TranslationsMigrated;
 use Pharaonic\Laravel\Translatable\Resolution\DefinitionResolver;
 use Pharaonic\Laravel\Translatable\Resolution\StrategyResolver;
+use Pharaonic\Laravel\Translatable\Support\EventSwitch;
 use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
+use Pharaonic\Laravel\Translatable\Support\Translator;
 use Throwable;
 
 /**
@@ -146,7 +148,11 @@ final class Migrator
             $state['finished_at'] = date(DATE_ATOM);
             $journal->save($state);
 
-            Event::dispatch(new TranslationsMigrated($class, $from, $to, $report->migrationId, $report->records));
+            if (EventSwitch::enabled()) {
+                $event = new TranslationsMigrated($class, $from, $to, $report->migrationId, $report->records);
+
+                Translator::transactions()->afterCommit($model->getConnection(), fn () => Event::dispatch($event));
+            }
         }
 
         return $report;
