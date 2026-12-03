@@ -27,8 +27,10 @@
   "require": {
     "php": ">=8.0 <8.2",
     "illuminate/console": "^8.75",
+    "illuminate/container": "^8.75",
     "illuminate/contracts": "^8.75",
     "illuminate/database": "^8.75",
+    "illuminate/events": "^8.75",
     "illuminate/filesystem": "^8.75",
     "illuminate/http": "^8.75",
     "illuminate/support": "^8.75"
