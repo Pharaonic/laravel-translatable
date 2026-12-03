@@ -8,12 +8,33 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\ServiceProvider;
 use Pharaonic\Laravel\Translatable\TranslatableServiceProvider;
 
-$publishTags = (static function (): array {
-    return [
-        'pharaonic' => ['pharaonic'],
-        'laravel-translatable' => ['laravel-translatable'],
-    ];
-})();
+/**
+ * @return array<string, array{string}>
+ */
+function serviceProviderTags(string $kind): array
+{
+    $tags = ['pharaonic', 'laravel-translatable', "pharaonic-{$kind}", "translatable-{$kind}"];
+
+    return array_combine($tags, array_map(fn (string $tag): array => [$tag], $tags));
+}
+
+/**
+ * The published paths with one separator, so Windows compares like Linux.
+ *
+ * @return list<string>
+ */
+function serviceProviderPublished(string $tag): array
+{
+    return array_values(array_map(
+        fn (string $path): string => serviceProviderPath($path),
+        ServiceProvider::pathsToPublish(TranslatableServiceProvider::class, $tag),
+    ));
+}
+
+function serviceProviderPath(string $path): string
+{
+    return str_replace('\\', '/', $path);
+}
 
 it('registers the service provider', function () {
     $this->assertNotEmpty($this->app->getProviders(TranslatableServiceProvider::class));
@@ -24,8 +45,20 @@ it('registers the make translatable command in the console', function () {
 });
 
 it('publishes the configuration under the package tags', function (string $tag) {
-    $paths = ServiceProvider::pathsToPublish(TranslatableServiceProvider::class, $tag);
+    $this->assertContains(serviceProviderPath($this->app->configPath('translatable.php')), serviceProviderPublished($tag));
+})->with(serviceProviderTags('config'));
 
-    $this->assertCount(1, $paths);
-    $this->assertSame($this->app->configPath('translatable.php'), array_values($paths)[0]);
-})->with($publishTags);
+it('publishes the stubs under the package tags', function (string $tag) {
+    $this->assertContains(serviceProviderPath($this->app->basePath('stubs/translatable')), serviceProviderPublished($tag));
+})->with(serviceProviderTags('stubs'));
+
+it('publishes the translations under the package tags', function (string $tag) {
+    $this->assertContains(serviceProviderPath($this->app->resourcePath('lang/vendor/translatable')), serviceProviderPublished($tag));
+})->with(serviceProviderTags('translations'));
+
+test('the kind tags publish only their resource', function () {
+    $this->assertCount(1, serviceProviderPublished('translatable-config'));
+    $this->assertCount(1, serviceProviderPublished('translatable-stubs'));
+    $this->assertCount(1, serviceProviderPublished('translatable-translations'));
+    $this->assertCount(3, serviceProviderPublished('pharaonic'));
+});
