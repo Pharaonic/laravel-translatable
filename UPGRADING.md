@@ -1,5 +1,13 @@
 # Upgrading
 
+## From 10.1 to 10.2
+
+No code changes are needed.
+
+- Saving inside `Model::withoutEvents()` no longer dispatches the translation events, as the documentation already said.
+- Exception messages and Artisan output follow the application locale (English, or Arabic with `ar`). Compare exception classes, not messages.
+- New: the `translatable.events` option (default `true`, so a published config keeps working) and `Model::withoutTranslationEvents()`.
+
 ## From 2.x to 6.0 and later
 
 From 6.0 the package has one release line per Laravel major (6.x for Laravel 6, … 13.x for Laravel 13), all with the same code. The table strategy is the default and keeps the 2.x storage, so an existing database needs no migration. Take these steps, then run your tests.

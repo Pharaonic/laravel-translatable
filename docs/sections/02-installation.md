@@ -34,8 +34,18 @@ php artisan vendor:publish --tag=translatable-stubs
 
 The stubs are copied to `stubs/translatable`, and the published copies are used instead of the package's.
 
+### Publish Translations
+
+Publish the message files only if you want to change the package's English or Arabic messages, or add a language.
+
+```bash title="Terminal" no-line-numbers
+php artisan vendor:publish --tag=translatable-translations
+```
+
+They are copied to `lang/vendor/translatable`.
+
 :::info Publish Tags
-`--tag=laravel-translatable` (or `--tag=pharaonic`) publishes the config. The stubs are only published with `--tag=translatable-stubs`.
+Each resource has its own tags: `translatable-config` or `pharaonic-config`, `translatable-stubs` or `pharaonic-stubs`, and `translatable-translations` or `pharaonic-translations`. `--tag=laravel-translatable` (or `--tag=pharaonic`) publishes all three.
 :::
 
 :::success Installation Complete
