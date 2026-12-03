@@ -20,6 +20,7 @@ use Pharaonic\Laravel\Translatable\Tests\Fixtures\Article;
 use Pharaonic\Laravel\Translatable\Tests\Fixtures\Category;
 use Pharaonic\Laravel\Translatable\Tests\Fixtures\ColumnsPage;
 use Pharaonic\Laravel\Translatable\Tests\Fixtures\JsonPage;
+use Pharaonic\Laravel\Translatable\Tests\Fixtures\MappedPage;
 use Pharaonic\Laravel\Translatable\Tests\Fixtures\Post;
 use Pharaonic\Laravel\Translatable\Tests\Fixtures\TablePage;
 use Pharaonic\Laravel\Translatable\Tests\Fixtures\TypedItem;
@@ -242,6 +243,17 @@ test('regional and script locale tags keep their spelling', function () {
     $page->setTranslation('title', 'zh-Hant-TW', '你好')->setTranslation('title', 'pt_BR', 'Olá')->save();
 
     $this->assertSame(['pt_BR' => 'Olá', 'zh-Hant-TW' => '你好'], $page->fresh()->getTranslations('title'));
+});
+test('the table mapping methods choose the model table and foreign key', function () {
+    $page = new MappedPage(['slug' => 'mapped']);
+    $page->setTranslation('title', 'en', 'Mapped')->setTranslation('title', 'ar', 'Murattab')->save();
+
+    $this->assertSame(2, DB::table('table_page_translations')->where('table_page_id', $page->getKey())->count());
+    $this->assertSame('Mapped', TablePage::query()->findOrFail($page->getKey())->getTranslation('title', 'en'), 'The conventional model reads the same rows.');
+    $this->assertSame(1, MappedPage::query()->whereTranslation('title', 'Murattab', 'ar')->count());
+
+    $page->delete();
+    $this->assertSame(0, DB::table('table_page_translations')->count());
 });
 
 /**
