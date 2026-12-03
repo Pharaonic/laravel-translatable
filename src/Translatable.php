@@ -16,6 +16,7 @@ use Pharaonic\Laravel\Translatable\Data\TranslationPatchSet;
 use Pharaonic\Laravel\Translatable\Exceptions\UnsupportedTranslationQueryException;
 use Pharaonic\Laravel\Translatable\Query\TranslationScopes;
 use Pharaonic\Laravel\Translatable\Strategies\TableStrategy;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 use Pharaonic\Laravel\Translatable\Support\Translator;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -277,7 +278,7 @@ trait Translatable
         $translation = self::translatableService()->translate($this, $locale, true);
 
         if ($translation === null) {
-            throw new UnsupportedTranslationQueryException('translateOrNew() could not create a translation.');
+            throw new UnsupportedTranslationQueryException(MessageFormatter::format('exceptions.translate_or_new_failed'));
         }
 
         return $translation;
@@ -311,7 +312,7 @@ trait Translatable
         $strategy = self::translatableService()->strategy($this);
 
         if (! $strategy instanceof TableStrategy) {
-            throw new UnsupportedTranslationQueryException(sprintf('[%s] uses the %s strategy, which has no translations relation. Use getTranslations().', static::class, $strategy->name()));
+            throw new UnsupportedTranslationQueryException(MessageFormatter::format('exceptions.no_translations_relation', ['model' => static::class, 'strategy' => $strategy->name()]));
         }
 
         return $strategy->relation($this);
@@ -513,7 +514,7 @@ trait Translatable
         $boolean = match ($action) {
             'whereHas' => 'and',
             'orWhereHas' => 'or',
-            default => throw new UnsupportedTranslationQueryException('The action of whereTranslation() must be "whereHas" or "orWhereHas".'),
+            default => throw new UnsupportedTranslationQueryException(MessageFormatter::format('exceptions.where_translation_action')),
         };
 
         self::translatableScopes()->withTranslations($query, $this, null);
@@ -677,7 +678,7 @@ trait Translatable
         $translator = Container::getInstance()->make(Translator::class);
 
         if (! $translator instanceof Translator) {
-            throw new UnsupportedTranslationQueryException('The container must resolve '.Translator::class.'.');
+            throw new UnsupportedTranslationQueryException(MessageFormatter::format('exceptions.container_must_resolve', ['class' => Translator::class]));
         }
 
         return $translator;
@@ -688,7 +689,7 @@ trait Translatable
         $scopes = Container::getInstance()->make(TranslationScopes::class);
 
         if (! $scopes instanceof TranslationScopes) {
-            throw new UnsupportedTranslationQueryException('The container must resolve '.TranslationScopes::class.'.');
+            throw new UnsupportedTranslationQueryException(MessageFormatter::format('exceptions.container_must_resolve', ['class' => TranslationScopes::class]));
         }
 
         return $scopes;

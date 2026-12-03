@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pharaonic\Laravel\Translatable\Exceptions;
 
 use LogicException;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 
 final class ConflictingTranslationStrategiesException extends LogicException implements TranslatableException
 {
@@ -13,10 +14,6 @@ final class ConflictingTranslationStrategiesException extends LogicException imp
      */
     public static function forModel(string $model, array $markers): self
     {
-        return new self(sprintf(
-            '[%s] implements more than one translation strategy marker: %s. Implement exactly one, or none to use config("translatable.strategy").',
-            $model,
-            implode(', ', $markers)
-        ));
+        return new self(MessageFormatter::format('exceptions.conflicting_strategies', ['model' => $model, 'markers' => implode(', ', $markers)]));
     }
 }

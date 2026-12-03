@@ -14,6 +14,7 @@ use Pharaonic\Laravel\Translatable\Query\JsonQueryCompiler;
 use Pharaonic\Laravel\Translatable\Resolution\DefinitionResolver;
 use Pharaonic\Laravel\Translatable\Resolution\LocaleColumnMapper;
 use Pharaonic\Laravel\Translatable\Support\CastResolver;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 use Pharaonic\Laravel\Translatable\Support\RawOriginal;
 
 /**
@@ -187,12 +188,11 @@ final class JsonStrategy implements TranslationStrategy
         $values = is_string($raw) ? json_decode($raw, true) : $raw;
 
         if (! is_array($values) || ($values !== [] && array_keys($values) === range(0, count($values) - 1))) {
-            throw new TranslationSchemaException(sprintf(
-                'The [%s] column of [%s] #%s must hold a JSON object of locale => value.',
-                $column,
-                get_class($model),
-                is_scalar($model->getKey()) ? (string) $model->getKey() : '?'
-            ));
+            throw new TranslationSchemaException(MessageFormatter::format('exceptions.json_column_not_object', [
+                'column' => $column,
+                'model' => get_class($model),
+                'key' => is_scalar($model->getKey()) ? (string) $model->getKey() : '?',
+            ]));
         }
 
         $decoded = [];
@@ -214,7 +214,7 @@ final class JsonStrategy implements TranslationStrategy
         $encoded = json_encode($values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
 
         if ($encoded === false) {
-            throw new TranslationSchemaException('The translations cannot be encoded as JSON: '.json_last_error_msg());
+            throw new TranslationSchemaException(MessageFormatter::format('exceptions.json_encode_translations', ['error' => json_last_error_msg()]));
         }
 
         return $encoded;

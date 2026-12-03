@@ -6,6 +6,7 @@ namespace Pharaonic\Laravel\Translatable\Console;
 
 use Illuminate\Contracts\Foundation\Application;
 use InvalidArgumentException;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 
 /**
  * Renders the package stubs. A stub published to the application's
@@ -27,7 +28,7 @@ final class Stubs
     public function render(string $name, array $replacements): string
     {
         if (preg_match('/^[a-z.]+$/', $name) !== 1) {
-            throw new InvalidArgumentException("Invalid stub name [{$name}].");
+            throw new InvalidArgumentException(MessageFormatter::format('exceptions.invalid_stub_name', ['name' => $name]));
         }
 
         $published = $this->app->basePath('stubs'.DIRECTORY_SEPARATOR.'translatable'.DIRECTORY_SEPARATOR.$name.'.stub');
@@ -35,7 +36,7 @@ final class Stubs
         $contents = is_file($path) ? file_get_contents($path) : false;
 
         if ($contents === false) {
-            throw new InvalidArgumentException("The stub [{$name}] does not exist.");
+            throw new InvalidArgumentException(MessageFormatter::format('exceptions.missing_stub', ['name' => $name]));
         }
 
         $search = [];

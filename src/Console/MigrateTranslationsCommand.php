@@ -8,6 +8,7 @@ use Illuminate\Console\Command;
 use InvalidArgumentException;
 use Pharaonic\Laravel\Translatable\Console\Concerns\InteractsWithTranslatableModels;
 use Pharaonic\Laravel\Translatable\Migration\Migrator;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 
 class MigrateTranslationsCommand extends Command
 {
@@ -58,7 +59,7 @@ class MigrateTranslationsCommand extends Command
         }
 
         if (! $apply && $report->status === 'dry-run') {
-            $this->comment('Dry run: nothing was written. Run again with --apply to copy.');
+            $this->comment(MessageFormatter::format('console.migrate_dry_run'));
         }
 
         return $this->printReport($report);
