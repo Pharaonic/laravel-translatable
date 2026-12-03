@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pharaonic\Laravel\Translatable\Exceptions;
 
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 use RuntimeException;
 use Throwable;
 
@@ -14,6 +15,6 @@ final class TranslationConflictException extends RuntimeException implements Tra
 {
     public static function afterRetries(string $model, int $attempts, Throwable $previous): self
     {
-        return new self("Saving the translations of [{$model}] failed after {$attempts} attempts because of concurrent writes.", 0, $previous);
+        return new self(MessageFormatter::format('exceptions.conflict_after_retries', ['model' => $model, 'attempts' => $attempts]), 0, $previous);
     }
 }

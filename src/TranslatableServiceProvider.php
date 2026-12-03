@@ -77,6 +77,8 @@ class TranslatableServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'translatable');
+
         if (! $this->app->runningInConsole()) {
             return;
         }
@@ -97,5 +99,9 @@ class TranslatableServiceProvider extends ServiceProvider
         $this->publishes([
             Stubs::DIRECTORY => $this->app->basePath('stubs'.DIRECTORY_SEPARATOR.'translatable'),
         ], 'translatable-stubs');
+
+        $this->publishes([
+            __DIR__.'/../resources/lang' => $this->app->resourcePath('lang'.DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'translatable'),
+        ], ['pharaonic-translations', 'translatable-translations']);
     }
 }
