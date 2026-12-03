@@ -324,7 +324,7 @@ final class Translator
     {
         foreach ($values as $locale => $value) {
             if (! is_string($locale)) {
-                throw new InvalidTranslatableDefinitionException("setTranslations() expects a locale => value map for [{$field}].");
+                throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.set_translations_map', ['field' => $field]));
             }
 
             $this->set($model, $field, $locale, $value);
@@ -337,17 +337,17 @@ final class Translator
     public function fill(Model $model, mixed $payload): void
     {
         if (! is_array($payload)) {
-            throw new InvalidTranslatableDefinitionException('Translations must be given as locale => [field => value].');
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.translations_payload'));
         }
 
         foreach ($payload as $locale => $values) {
             if (! is_string($locale) || ! is_array($values)) {
-                throw new InvalidTranslatableDefinitionException('Translations must be given as locale => [field => value].');
+                throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.translations_payload'));
             }
 
             foreach ($values as $field => $value) {
                 if (! is_string($field)) {
-                    throw new InvalidTranslatableDefinitionException('Translations must be given as locale => [field => value].');
+                    throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.translations_payload'));
                 }
 
                 $this->set($model, $field, $locale, $value);
@@ -595,7 +595,7 @@ final class Translator
         $patch = method_exists($model, 'translationPatch') ? $model->translationPatch() : null;
 
         if (! $patch instanceof TranslationPatchSet) {
-            throw new InvalidTranslatableDefinitionException('['.get_class($model).'] must use the Translatable trait.');
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.must_use_trait', ['model' => get_class($model)]));
         }
 
         return $patch;

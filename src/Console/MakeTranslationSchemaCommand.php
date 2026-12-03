@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use Pharaonic\Laravel\Translatable\Console\Concerns\InteractsWithTranslatableModels;
 use Pharaonic\Laravel\Translatable\Console\Concerns\ReadsLocales;
 use Pharaonic\Laravel\Translatable\Exceptions\TranslatableException;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 
 class MakeTranslationSchemaCommand extends Command
 {
@@ -49,7 +50,7 @@ class MakeTranslationSchemaCommand extends Command
         File::ensureDirectoryExists($directory);
 
         if (File::exists($path)) {
-            $this->error("[{$path}] already exists.");
+            $this->error(MessageFormatter::format('console.file_exists', ['path' => $path]));
 
             return 1;
         }
@@ -60,7 +61,7 @@ class MakeTranslationSchemaCommand extends Command
             $this->error($exception->getMessage());
 
             if ($strategy === 'table') {
-                $this->line('Create the translation model first (php artisan make:translatable), then run this command again.');
+                $this->line(MessageFormatter::format('console.create_translation_model_first'));
             }
 
             return 1;
@@ -69,10 +70,10 @@ class MakeTranslationSchemaCommand extends Command
         File::put($path, $migration);
 
         if ($strategy === 'table' && $generator->parentKeyColumn($model, $model->getForeignKey()) === null) {
-            $this->warn("The type of [{$model->getTable()}.{$model->getKeyName()}] could not be read; check that the foreign key column matches it.");
+            $this->warn(MessageFormatter::format('console.key_type_unknown', ['column' => $model->getTable().'.'.$model->getKeyName()]));
         }
 
-        $this->info("Created [{$path}]. Review it, run it, then use translatable:migrate.");
+        $this->info(MessageFormatter::format('console.schema_created', ['path' => $path]));
 
         return 0;
     }
