@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Pharaonic\Laravel\Translatable\Resolution\DefinitionResolver;
 use Pharaonic\Laravel\Translatable\Strategies\TableStrategy;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 use Pharaonic\Laravel\Translatable\Support\SchemaInspector;
 
 /**
@@ -41,7 +42,7 @@ final class TableAdapter implements StorageAdapter
         $issues = [];
 
         if ($translation->getConnectionName() !== $model->getConnectionName()) {
-            $issues[] = sprintf('The translation model [%s] uses another connection than [%s]; a migration needs one connection.', $class, get_class($model));
+            $issues[] = MessageFormatter::format('console.translation_model_connection', ['translation' => $class, 'model' => get_class($model)]);
         }
 
         $table = $this->table($model);
@@ -55,7 +56,7 @@ final class TableAdapter implements StorageAdapter
 
         foreach ($required as $column) {
             if (! in_array(strtolower($column), $columns, true)) {
-                $issues[] = "The [{$table}] table has no [{$column}] column.";
+                $issues[] = MessageFormatter::format('console.no_column', ['table' => $table, 'column' => $column]);
             }
         }
 
