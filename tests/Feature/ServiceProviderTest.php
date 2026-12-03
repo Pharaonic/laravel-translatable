@@ -23,25 +23,71 @@ final class ServiceProviderTest extends TestCase
     }
 
     /**
-     * @dataProvider publishTags
+     * @dataProvider configTags
      */
-    #[DataProvider('publishTags')]
+    #[DataProvider('configTags')]
     public function test_it_publishes_the_configuration_under_the_package_tags(string $tag): void
     {
-        $paths = ServiceProvider::pathsToPublish(TranslatableServiceProvider::class, $tag);
+        $this->assertContains($this->app->configPath('translatable.php'), ServiceProvider::pathsToPublish(TranslatableServiceProvider::class, $tag));
+    }
 
-        $this->assertCount(1, $paths);
-        $this->assertSame($this->app->configPath('translatable.php'), array_values($paths)[0]);
+    /**
+     * @dataProvider stubTags
+     */
+    #[DataProvider('stubTags')]
+    public function test_it_publishes_the_stubs_under_the_package_tags(string $tag): void
+    {
+        $this->assertContains($this->app->basePath('stubs'.DIRECTORY_SEPARATOR.'translatable'), ServiceProvider::pathsToPublish(TranslatableServiceProvider::class, $tag));
+    }
+
+    /**
+     * @dataProvider translationTags
+     */
+    #[DataProvider('translationTags')]
+    public function test_it_publishes_the_translations_under_the_package_tags(string $tag): void
+    {
+        $this->assertContains($this->app->resourcePath('lang'.DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'translatable'), ServiceProvider::pathsToPublish(TranslatableServiceProvider::class, $tag));
+    }
+
+    public function test_the_kind_tags_publish_only_their_resource(): void
+    {
+        $this->assertCount(1, ServiceProvider::pathsToPublish(TranslatableServiceProvider::class, 'translatable-config'));
+        $this->assertCount(1, ServiceProvider::pathsToPublish(TranslatableServiceProvider::class, 'translatable-stubs'));
+        $this->assertCount(1, ServiceProvider::pathsToPublish(TranslatableServiceProvider::class, 'translatable-translations'));
+        $this->assertCount(3, ServiceProvider::pathsToPublish(TranslatableServiceProvider::class, 'pharaonic'));
     }
 
     /**
      * @return array<string, array{string}>
      */
-    public static function publishTags(): array
+    public static function configTags(): array
     {
-        return [
-            'pharaonic' => ['pharaonic'],
-            'laravel-translatable' => ['laravel-translatable'],
-        ];
+        return self::tags('config');
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function stubTags(): array
+    {
+        return self::tags('stubs');
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function translationTags(): array
+    {
+        return self::tags('translations');
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    private static function tags(string $kind): array
+    {
+        $tags = ['pharaonic', 'laravel-translatable', "pharaonic-{$kind}", "translatable-{$kind}"];
+
+        return array_combine($tags, array_map(fn (string $tag): array => [$tag], $tags));
     }
 }
