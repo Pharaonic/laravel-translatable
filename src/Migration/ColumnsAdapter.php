@@ -7,6 +7,7 @@ namespace Pharaonic\Laravel\Translatable\Migration;
 use Illuminate\Database\Eloquent\Model;
 use Pharaonic\Laravel\Translatable\Resolution\DefinitionResolver;
 use Pharaonic\Laravel\Translatable\Resolution\LocaleColumnMapper;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 use Throwable;
 
 /**
@@ -33,7 +34,7 @@ final class ColumnsAdapter implements StorageAdapter
 
             foreach ($this->definitions->for($model)->names() as $field) {
                 if ($this->columns->localeColumns($model, $field) === []) {
-                    $issues[] = "The [{$model->getTable()}] table has no {$field}_{locale} column.";
+                    $issues[] = MessageFormatter::format('console.no_locale_column', ['table' => $model->getTable(), 'field' => $field]);
                 }
             }
 

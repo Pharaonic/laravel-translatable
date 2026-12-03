@@ -11,6 +11,7 @@ use Pharaonic\Laravel\Translatable\Contracts\TranslationQueryCompiler;
 use Pharaonic\Laravel\Translatable\Exceptions\UnsupportedTranslationQueryException;
 use Pharaonic\Laravel\Translatable\Strategies\Table\TranslationsRelation;
 use Pharaonic\Laravel\Translatable\Strategies\TableStrategy;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 
 /**
  * Correlated subqueries on the real translations relation (whereHas), so the
@@ -150,7 +151,7 @@ final class TableQueryCompiler implements TranslationQueryCompiler
         $relation = method_exists($model, 'translations') ? $model->translations() : null;
 
         if (! $relation instanceof HasMany) {
-            throw new UnsupportedTranslationQueryException('['.get_class($model).'] must expose its translations through a HasMany translations() relation.');
+            throw new UnsupportedTranslationQueryException(MessageFormatter::format('exceptions.needs_has_many', ['model' => get_class($model)]));
         }
 
         return $relation;

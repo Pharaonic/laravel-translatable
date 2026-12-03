@@ -16,6 +16,7 @@ use Pharaonic\Laravel\Translatable\Exceptions\InvalidTranslationStrategyExceptio
 use Pharaonic\Laravel\Translatable\Strategies\ColumnsStrategy;
 use Pharaonic\Laravel\Translatable\Strategies\JsonStrategy;
 use Pharaonic\Laravel\Translatable\Strategies\TableStrategy;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 
 /**
  * Exactly one marker interface > config("translatable.strategy") > "table".
@@ -95,7 +96,7 @@ final class StrategyResolver
             $strategy = Container::getInstance()->make(self::IMPLEMENTATIONS[$name]);
 
             if (! $strategy instanceof TranslationStrategy) {
-                throw new InvalidTranslationStrategyException("The {$name} strategy must implement TranslationStrategy.");
+                throw new InvalidTranslationStrategyException(MessageFormatter::format('exceptions.strategy_class', ['name' => $name]));
             }
 
             $this->strategies[$name] = $strategy;

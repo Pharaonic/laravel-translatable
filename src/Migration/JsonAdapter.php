@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Pharaonic\Laravel\Translatable\Resolution\DefinitionResolver;
 use Pharaonic\Laravel\Translatable\Resolution\LocaleColumnMapper;
 use Pharaonic\Laravel\Translatable\Strategies\JsonStrategy;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 use Pharaonic\Laravel\Translatable\Support\SchemaInspector;
 
 /**
@@ -50,7 +51,7 @@ final class JsonAdapter implements StorageAdapter
 
         foreach ($this->columnsFor($model) as $column) {
             if (! in_array(strtolower($column), $existing, true)) {
-                $issues[] = "The [{$model->getTable()}] table has no [{$column}] JSON column.";
+                $issues[] = MessageFormatter::format('console.no_json_column', ['table' => $model->getTable(), 'column' => $column]);
             }
         }
 
