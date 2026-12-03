@@ -143,6 +143,21 @@ test('a resumed migration continues after the checkpoint', function () {
     $this->assertSame('completed', $journal->load((string) $state['id'])['status'] ?? null);
 });
 
+test('the migration event follows the events option and scope', function () {
+    migrationEngineSeedBooks('table');
+    Event::fake([TranslationsMigrated::class]);
+
+    Config::set('translatable.events', false);
+    $this->artisan('translatable:migrate', ['model' => Book::class, '--from' => 'table', '--to' => 'json', '--apply' => true])->assertExitCode(0);
+    Event::assertNotDispatched(TranslationsMigrated::class);
+
+    Config::set('translatable.events', true);
+    Book::withoutTranslationEvents(function (): void {
+        $this->artisan('translatable:migrate', ['model' => Book::class, '--from' => 'table', '--to' => 'columns', '--apply' => true])->assertExitCode(0);
+    });
+    Event::assertNotDispatched(TranslationsMigrated::class);
+});
+
 test('rollback restores the previous target values', function () {
     migrationEngineSeedBooks('table');
     DB::table('books')->update(['title' => '{"en":"Old"}']);
