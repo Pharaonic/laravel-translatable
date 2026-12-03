@@ -485,7 +485,7 @@ final class Translator
             } catch (Throwable $exception) {
                 $this->restore($model, $strategy, $state);
 
-                if (! self::isConcurrencyError($exception) || $connection->transactionLevel() > 0) {
+                if (! self::isConcurrencyError($exception, $connection->getDriverName()) || $connection->transactionLevel() > 0) {
                     throw $exception;
                 }
 
@@ -757,18 +757,32 @@ final class Translator
         $strategy->restore($model, $state[4]);
     }
 
-    private static function isConcurrencyError(Throwable $exception): bool
+    private static function isConcurrencyError(Throwable $exception, string $driver): bool
     {
         if (! $exception instanceof QueryException) {
             return false;
         }
 
-        $message = $exception->getMessage();
+        // Only the driver's own error, never getMessage(): Laravel appends the SQL
+        // and its bindings, so a saved value could otherwise fake a conflict.
+        $errorInfo = is_array($exception->errorInfo) ? $exception->errorInfo : [];
+        $sqlState = isset($errorInfo[0]) && is_string($errorInfo[0]) ? $errorInfo[0] : (string) $exception->getCode();
+        $code = isset($errorInfo[1]) && (is_int($errorInfo[1]) || is_string($errorInfo[1])) ? (int) $errorInfo[1] : null;
 
-        return in_array((string) $exception->getCode(), ['40001', '40P01'], true)
-            || str_contains($message, 'Deadlock found')
-            || str_contains($message, 'deadlock detected')
-            || str_contains($message, 'Lock wait timeout exceeded')
-            || str_contains($message, 'database is locked');
+        // 40001: serialization failure or deadlock (MySQL 1213, SQL Server 1205); 40P01: PostgreSQL deadlock.
+        if (in_array($sqlState, ['40001', '40P01'], true)) {
+            return true;
+        }
+
+        // SQLITE_BUSY and SQLITE_LOCKED: "database is locked" / "database table is locked".
+        if ($driver === 'sqlite' && in_array($code, [5, 6], true)) {
+            return true;
+        }
+
+        // MySQL/MariaDB 1213 deadlock and 1205 lock wait timeout; MariaDB 11.6+
+        // (innodb_snapshot_isolation) 1020 "Record has changed since last read",
+        // a row changed since this transaction's snapshot: a fresh one succeeds.
+        // No other driver reports these codes.
+        return in_array($code, [1213, 1205, 1020], true);
     }
 }
