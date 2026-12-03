@@ -10,6 +10,7 @@ use Pharaonic\Laravel\Translatable\Migration\Migrator;
 use Pharaonic\Laravel\Translatable\Migration\TableAdapter;
 use Pharaonic\Laravel\Translatable\Resolution\DefinitionResolver;
 use Pharaonic\Laravel\Translatable\Resolution\StrategyResolver;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 use Throwable;
 
 class InspectTranslationsCommand extends Command
@@ -87,7 +88,7 @@ class InspectTranslationsCommand extends Command
         if (($layouts[$strategy]['records_with_data'] ?? 0) === 0) {
             foreach ($layouts as $name => $layout) {
                 if ($name !== $strategy && ($layout['records_with_data'] ?? 0) > 0) {
-                    $warnings[] = "The active {$strategy} layout holds no translations but the {$name} layout does. Run translatable:migrate --from={$name} --to={$strategy}, or keep the {$name} strategy until you do.";
+                    $warnings[] = MessageFormatter::format('console.inactive_layout', ['strategy' => $strategy, 'name' => $name]);
                 }
             }
         }
@@ -107,10 +108,16 @@ class InspectTranslationsCommand extends Command
         if ($this->option('json') === true) {
             $this->line((string) json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         } else {
-            $this->info("{$report['model']} ({$report['table']}, connection {$report['connection']})");
-            $this->line("Strategy: {$strategy} (from {$source})");
-            $this->table(['Field', 'Type', 'Required'], array_map(fn (string $field, array $definition): array => [$field, $definition['type'], $definition['required'] ? 'yes' : 'no'], array_keys($fields), $fields));
-            $this->table(['Layout', 'Active', 'Schema', 'Records with data'], array_map(fn (string $name, array $layout): array => [$name, $layout['active'] ? 'yes' : '', $layout['schema'], $layout['records_with_data'] ?? '-'], array_keys($layouts), $layouts));
+            $this->info(MessageFormatter::format('console.inspect_heading', ['model' => $report['model'], 'table' => $report['table'], 'connection' => (string) $report['connection']]));
+            $this->line(MessageFormatter::format('console.inspect_strategy', ['strategy' => $strategy, 'source' => $source]));
+            $this->table(
+                [MessageFormatter::format('console.field'), MessageFormatter::format('console.type'), MessageFormatter::format('console.required')],
+                array_map(fn (string $field, array $definition): array => [$field, $definition['type'], MessageFormatter::format($definition['required'] ? 'console.yes' : 'console.no')], array_keys($fields), $fields)
+            );
+            $this->table(
+                [MessageFormatter::format('console.layout'), MessageFormatter::format('console.active'), MessageFormatter::format('console.schema'), MessageFormatter::format('console.records_with_data')],
+                array_map(fn (string $name, array $layout): array => [$name, $layout['active'] ? MessageFormatter::format('console.yes') : '', $layout['schema'], $layout['records_with_data'] ?? '-'], array_keys($layouts), $layouts)
+            );
 
             foreach ($warnings as $warning) {
                 $this->warn($warning);
