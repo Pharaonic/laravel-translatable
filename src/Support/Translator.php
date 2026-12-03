@@ -452,6 +452,8 @@ final class Translator
         $dispatcher = $model::getEventDispatcher();
         // withoutEvents() and saveQuietly() remove the dispatcher or swap in a NullDispatcher.
         $quiet = $dispatcher === null || is_a($dispatcher, 'Illuminate\\Events\\NullDispatcher');
+        // Decided now, so a save made inside a suppressed scope stays silent when an outer transaction commits later.
+        $announce = ! $quiet && EventSwitch::enabled();
         $connection = $model->getConnection();
         $previous = $patch->isEmpty() ? [] : $this->previousValues($model, $patch);
 
@@ -499,7 +501,7 @@ final class Translator
             return false;
         }
 
-        $this->committed($model, $patch, $previous);
+        $this->committed($model, $patch, $previous, $announce);
 
         return true;
     }
@@ -522,7 +524,7 @@ final class Translator
         $this->strategy($model)->persist($model, $patch);
 
         if (! $this->isSaving($model)) {
-            $this->committed($model, $patch, []);
+            $this->committed($model, $patch, [], EventSwitch::enabled());
         }
     }
 
@@ -679,7 +681,7 @@ final class Translator
     /**
      * @param  array<string, array<string, mixed>>  $previous
      */
-    private function committed(Model $model, TranslationPatchSet $patch, array $previous): void
+    private function committed(Model $model, TranslationPatchSet $patch, array $previous, bool $announce): void
     {
         $events = [];
 
@@ -709,28 +711,30 @@ final class Translator
         $this->resetPatch($model);
         $this->strategy($model)->flush($model);
 
-        if ($events === []) {
+        if (! $announce || $events === []) {
             return;
         }
 
-        $dispatch = function () use ($events) {
+        // After the outermost commit on the model's connection; dropped if it rolls back.
+        self::transactions()->afterCommit($model->getConnection(), function () use ($events): void {
             foreach ($events as $event) {
                 Event::dispatch($event);
             }
-        };
+        });
+    }
 
-        $connection = $model->getConnection();
-        $container = Container::getInstance();
-        $transactions = $container->bound('db.transactions') ? $container->make('db.transactions') : null;
+    /**
+     * Resolved from the current container on every call, like every request-bound service.
+     */
+    public static function transactions(): Transactions
+    {
+        $transactions = Container::getInstance()->make(Transactions::class);
 
-        // Inside an outer transaction, wait for its commit where Laravel tracks it (8.19+).
-        if ($connection->transactionLevel() > 0 && is_object($transactions) && method_exists($transactions, 'addCallback')) {
-            $transactions->addCallback($dispatch);
-
-            return;
+        if (! $transactions instanceof Transactions) {
+            throw new \LogicException(MessageFormatter::format('exceptions.container_must_resolve', ['class' => Transactions::class]));
         }
 
-        $dispatch();
+        return $transactions;
     }
 
     /**
