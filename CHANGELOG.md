@@ -2,6 +2,33 @@
 
 All notable changes to this project are documented here.
 
+## 6.2.0 - Unreleased
+
+### Added
+
+- The `translatable.events` option (default `true`) turns off `TranslationSet`, `TranslationRemoved` and `TranslationsMigrated`.
+- `Model::withoutTranslationEvents(callable $callback)` suppresses them for the changes made in the callback, even when their transaction commits after it returned. Scopes nest and restore the previous state when the callback throws.
+- English and Arabic translations of every exception message and Artisan output line, under the `translatable` namespace, published with the `translatable-translations` and `pharaonic-translations` tags.
+- The `pharaonic-config` tag for the configuration, and the `pharaonic`, `laravel-translatable` and `pharaonic-stubs` tags for the stubs.
+
+### Fixed
+
+- Inside a caller's transaction, translation events were dispatched right after the save on Laravel 6, even when that transaction rolled back. They now wait for the outermost commit and are dropped on rollback, including a rolled-back savepoint.
+- Saving inside `Model::withoutEvents()` dispatched the translation events, although the documentation said it dispatched none.
+- MariaDB 11.6+ "Record has changed since last read" (error 1020) is retried like a deadlock when the save opened the transaction, and thrown to the caller inside a caller's transaction.
+- Save conflicts are recognized from the driver's SQLSTATE and error code instead of the exception message, which contains the bindings: a saved value quoting a conflict message no longer makes an unrelated failure retried.
+
+### Changed
+
+- Every PHP file declares `strict_types`, including the generated model and migration stubs.
+- `illuminate/container` and `illuminate/events` are required directly, because the code uses them.
+- The upgrade guide is the last docs section (`#upgrade-guide`) and links this changelog.
+
+### Behavior Changes from 6.1.x
+
+- Event timing and `Model::withoutEvents()` suppression as listed under Fixed.
+- Exception messages and command output follow the application locale; English stays the default and the fallback.
+
 ## 6.1.0 - 2026-11-29
 
 ### Added

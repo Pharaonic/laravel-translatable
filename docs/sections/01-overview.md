@@ -25,7 +25,7 @@ The same reads, writes, scopes and events under every strategy, with the same re
 Copy, verify and roll back a model's translations between strategies with journaled, resumable commands.
 
 ### Safe Saves {icon="shield-check"}
-The model and its translations are saved in one transaction, and events fire after it commits.
+The model and its translations are saved in one transaction, and events fire after the outermost transaction commits.
 :::
 
 ### The Same Post, Three Ways
