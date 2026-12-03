@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Query;
 
 use Illuminate\Database\Eloquent\Builder;
