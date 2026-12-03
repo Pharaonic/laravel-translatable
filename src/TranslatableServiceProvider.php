@@ -109,14 +109,14 @@ class TranslatableServiceProvider extends ServiceProvider
 
         $this->publishes([
             __DIR__.'/../config/translatable.php' => $this->app->configPath('translatable.php'),
-        ], ['pharaonic', 'laravel-translatable', 'translatable-config']);
+        ], ['pharaonic', 'laravel-translatable', 'pharaonic-config', 'translatable-config']);
 
         $this->publishes([
             Stubs::DIRECTORY => $this->app->basePath('stubs'.DIRECTORY_SEPARATOR.'translatable'),
-        ], 'translatable-stubs');
+        ], ['pharaonic', 'laravel-translatable', 'pharaonic-stubs', 'translatable-stubs']);
 
         $this->publishes([
             __DIR__.'/../resources/lang' => $this->app->resourcePath('lang'.DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'translatable'),
-        ], ['pharaonic-translations', 'translatable-translations']);
+        ], ['pharaonic', 'laravel-translatable', 'pharaonic-translations', 'translatable-translations']);
     }
 }
