@@ -141,6 +141,22 @@ final class MigrationEngineTest extends TestCase
         $this->assertSame('completed', $journal->load((string) $state['id'])['status'] ?? null);
     }
 
+    public function test_the_migration_event_follows_the_events_option_and_scope(): void
+    {
+        $this->seedBooks('table');
+        Event::fake([TranslationsMigrated::class]);
+
+        Config::set('translatable.events', false);
+        $this->artisan('translatable:migrate', ['model' => Book::class, '--from' => 'table', '--to' => 'json', '--apply' => true])->assertExitCode(0);
+        Event::assertNotDispatched(TranslationsMigrated::class);
+
+        Config::set('translatable.events', true);
+        Book::withoutTranslationEvents(function (): void {
+            $this->artisan('translatable:migrate', ['model' => Book::class, '--from' => 'table', '--to' => 'columns', '--apply' => true])->assertExitCode(0);
+        });
+        Event::assertNotDispatched(TranslationsMigrated::class);
+    }
+
     public function test_rollback_restores_the_previous_target_values(): void
     {
         $this->seedBooks('table');
