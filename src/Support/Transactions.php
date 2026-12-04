@@ -23,6 +23,10 @@ use Illuminate\Database\Events\TransactionRolledBack;
  * Entries are keyed by connection name and removed when they run or are
  * dropped, so nothing outlives the transaction that registered it.
  *
+ * A transaction opened without an event, as the one a test's RefreshDatabase
+ * opens and never commits, does not count: the outermost transaction is the
+ * first one opened above it, as with Laravel's own after-commit handling.
+ *
  * @internal
  */
 final class Transactions
@@ -33,6 +37,20 @@ final class Transactions
     private array $pending = [];
 
     /**
+     * The levels opened without an event, per connection.
+     *
+     * @var array<string, int>
+     */
+    private array $base = [];
+
+    /**
+     * The level each connection was at after its last transaction event.
+     *
+     * @var array<string, int>
+     */
+    private array $seen = [];
+
+    /**
      * Run the callback after the outermost transaction commits, or now when none is open.
      */
     public function afterCommit(ConnectionInterface $connection, Closure $callback): void
@@ -40,9 +58,15 @@ final class Transactions
         $name = self::name($connection);
         $level = $connection->transactionLevel();
 
+        if ($level > ($this->seen[$name] ?? 0)) {
+            // The levels opened since the last event began without one.
+            $this->base[$name] = $level;
+            $this->seen[$name] = $level;
+        }
+
         $this->discardAbove($name, $level);
 
-        if ($level === 0) {
+        if ($level <= ($this->base[$name] ?? 0)) {
             $callback();
 
             return;
@@ -56,13 +80,26 @@ final class Transactions
      */
     public function began(TransactionBeginning $event): void
     {
-        $this->discardAbove((string) $event->connectionName, $event->connection->transactionLevel() - 1);
+        $name = (string) $event->connectionName;
+        $level = $event->connection->transactionLevel();
+        $below = $level - 1;
+
+        if ($below > ($this->seen[$name] ?? 0)) {
+            // The levels opened since the last event began without one.
+            $this->base[$name] = $below;
+        } else {
+            $this->lower($name, $below);
+        }
+
+        $this->seen[$name] = $level;
+        $this->discardAbove($name, $below);
     }
 
     public function committed(TransactionCommitted $event): void
     {
         $name = (string) $event->connectionName;
         $level = $event->connection->transactionLevel();
+        $base = $this->ended($name, $level);
 
         // The transaction that committed was at $level + 1; anything above it ended unnoticed.
         $this->discardAbove($name, $level + 1);
@@ -71,7 +108,7 @@ final class Transactions
             return;
         }
 
-        if ($level > 0) {
+        if ($level > $base) {
             // A savepoint committed: its callbacks now belong to the enclosing transaction.
             $this->pending[$name] = array_map(
                 fn (array $entry): array => ['level' => min($entry['level'], $level), 'callback' => $entry['callback']],
@@ -91,7 +128,11 @@ final class Transactions
 
     public function rolledBack(TransactionRolledBack $event): void
     {
-        $this->discardAbove((string) $event->connectionName, $event->connection->transactionLevel());
+        $name = (string) $event->connectionName;
+        $level = $event->connection->transactionLevel();
+
+        $this->ended($name, $level);
+        $this->discardAbove($name, $level);
     }
 
     /**
@@ -115,6 +156,28 @@ final class Transactions
         } else {
             $this->pending[$name] = $kept;
         }
+    }
+
+    /**
+     * The connection is at a level: the levels opened without an event above it ended.
+     */
+    private function lower(string $name, int $level): int
+    {
+        if (! isset($this->base[$name])) {
+            return 0;
+        }
+
+        return $this->base[$name] = min($this->base[$name], $level);
+    }
+
+    /**
+     * A transaction ended at a level.
+     */
+    private function ended(string $name, int $level): int
+    {
+        $this->seen[$name] = $level;
+
+        return $this->lower($name, $level);
     }
 
     private static function name(ConnectionInterface $connection): string
