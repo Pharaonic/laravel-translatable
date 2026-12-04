@@ -36,6 +36,33 @@ protected $listen = [
 ];
 ```
 
+### Tests with RefreshDatabase
+
+`RefreshDatabase` runs each test inside a transaction that it opens without Laravel's transaction events and never commits. The package does not count it: in a test, the events are dispatched right after a save made outside the test's own transactions, and when the test's outermost `DB::transaction()` commits otherwise, so `Event::assertDispatched()` sees them.
+
+```php title="tests/Feature/PageTest.php"
+use App\Page;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
+use Pharaonic\Laravel\Translatable\Events\TranslationSet;
+
+class PageTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_saving_a_title_dispatches_its_event(): void
+    {
+        Event::fake([TranslationSet::class]);
+
+        $page = new Page;
+        $page->slug = 'home';
+        $page->setTranslation('title', 'en', 'Hello')->save();
+
+        Event::assertDispatched(TranslationSet::class);
+    }
+}
+```
+
 ### Turning Events Off
 
 Set `translatable.events` to `false` to dispatch none of the three events. To silence only some changes, wrap them in `withoutTranslationEvents()`, on any translatable model:
