@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Exceptions;
 
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 use RuntimeException;
 
 /**
@@ -14,11 +17,6 @@ final class TranslationSchemaException extends RuntimeException implements Trans
      */
     public static function missingColumns(string $model, string $table, array $columns): self
     {
-        return new self(sprintf(
-            '[%s] needs the column(s) %s on the [%s] table. Create them with a migration (php artisan translatable:make-schema).',
-            $model,
-            implode(', ', $columns),
-            $table
-        ));
+        return new self(MessageFormatter::format('exceptions.missing_columns', ['model' => $model, 'columns' => implode(', ', $columns), 'table' => $table]));
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Resolution;
 
 use Illuminate\Database\Eloquent\Model;
@@ -7,6 +9,7 @@ use Illuminate\Support\Str;
 use Pharaonic\Laravel\Translatable\Data\TranslationDefinition;
 use Pharaonic\Laravel\Translatable\Exceptions\InvalidTranslatableDefinitionException;
 use Pharaonic\Laravel\Translatable\Support\CastResolver;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 use ReflectionObject;
 
 /**
@@ -39,17 +42,17 @@ final class DefinitionResolver
         $declared = method_exists($model, 'translatable') ? $model->translatable() : null;
 
         if ($declared !== null && ! is_array($declared)) {
-            throw new InvalidTranslatableDefinitionException("[{$class}]::translatable() must return an array.");
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.definition_not_array', ['model' => $class]));
         }
 
         if ($legacy !== null && ! is_array($legacy)) {
-            throw new InvalidTranslatableDefinitionException("[{$class}]::\${$property} must be an array of field names.");
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.property_not_array', ['model' => $class, 'property' => $property]));
         }
 
         $fields = $declared !== null ? $this->fromMethod($class, $declared) : $this->fromList($class, $property, $legacy ?? []);
 
         if ($declared !== null && $legacy !== null && $legacy !== [] && $this->sorted($legacy) !== $this->sorted(array_keys($fields))) {
-            throw new InvalidTranslatableDefinitionException("[{$class}] declares different translated fields in translatable() and \${$property}. Keep one of them.");
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.definitions_differ', ['model' => $class, 'property' => $property]));
         }
 
         foreach ($fields as $field => $definition) {
@@ -90,7 +93,7 @@ final class DefinitionResolver
         foreach ($declared as $key => $options) {
             if (is_int($key)) {
                 if (! is_string($options)) {
-                    throw new InvalidTranslatableDefinitionException("[{$class}]::translatable() lists a field name that is not a string.");
+                    throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.field_name_not_string', ['model' => $class]));
                 }
 
                 $fields[$options] = new TranslationDefinition($options);
@@ -99,7 +102,7 @@ final class DefinitionResolver
             }
 
             if (! is_array($options)) {
-                throw new InvalidTranslatableDefinitionException("The options of [{$key}] in [{$class}]::translatable() must be an array.");
+                throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.field_options_not_array', ['field' => (string) $key, 'model' => $class]));
             }
 
             $fields[$key] = $this->definition($class, $key, $options);
@@ -118,7 +121,7 @@ final class DefinitionResolver
 
         foreach ($list as $field) {
             if (! is_string($field)) {
-                throw new InvalidTranslatableDefinitionException("[{$class}]::\${$property} must only hold field names.");
+                throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.property_holds_non_fields', ['model' => $class, 'property' => $property]));
             }
 
             $fields[$field] = new TranslationDefinition($field);
@@ -134,31 +137,30 @@ final class DefinitionResolver
     {
         foreach (array_keys($options) as $option) {
             if ($option === 'strategy' || $option === 'storage') {
-                throw new InvalidTranslatableDefinitionException("[{$field}] of [{$class}] declares \"{$option}\". A field never chooses its storage: the model's strategy stores every field.");
+                throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.field_chooses_storage', ['field' => $field, 'model' => $class, 'option' => $option]));
             }
 
             if (! in_array($option, self::OPTIONS, true)) {
-                throw new InvalidTranslatableDefinitionException(sprintf('[%s] of [%s] has the unknown option "%s". Supported: %s.', $field, $class, $option, implode(', ', self::OPTIONS)));
+                throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.unknown_option', ['field' => $field, 'model' => $class, 'option' => $option, 'supported' => implode(', ', self::OPTIONS)]));
             }
         }
 
         $type = $options['type'] ?? null;
 
         if ($type !== null && (! is_string($type) || ! $this->isType($type))) {
-            throw new InvalidTranslatableDefinitionException(sprintf(
-                'The type of [%s] in [%s] must be one of %s, or a class implementing %s.',
-                $field,
-                $class,
-                implode(', ', TranslationDefinition::TYPES),
-                CastResolver::CASTS_ATTRIBUTES
-            ));
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.invalid_type', [
+                'field' => $field,
+                'model' => $class,
+                'types' => implode(', ', TranslationDefinition::TYPES),
+                'interface' => CastResolver::CASTS_ATTRIBUTES,
+            ]));
         }
 
         $required = $options['required'] ?? false;
         $fallback = $options['fallback'] ?? null;
 
         if (! is_bool($required) || ($fallback !== null && ! is_bool($fallback))) {
-            throw new InvalidTranslatableDefinitionException("The \"required\" and \"fallback\" options of [{$field}] in [{$class}] must be booleans.");
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.options_not_boolean', ['field' => $field, 'model' => $class]));
         }
 
         return new TranslationDefinition($field, $type, $required, $fallback);
@@ -176,15 +178,15 @@ final class DefinitionResolver
     private function assertUsable(Model $model, string $class, string $field): void
     {
         if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $field) !== 1) {
-            throw new InvalidTranslatableDefinitionException("[{$field}] of [{$class}] is not a valid field name: use letters, digits and underscores.");
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.invalid_field_name', ['field' => $field, 'model' => $class]));
         }
 
         if (in_array($field, self::RESERVED, true) || $field === $model->getKeyName()) {
-            throw new InvalidTranslatableDefinitionException("[{$field}] cannot be a translated field of [{$class}]: the name is reserved.");
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.reserved_field_name', ['field' => $field, 'model' => $class]));
         }
 
         if (method_exists($model, 'set'.Str::studly($field).'Attribute')) {
-            throw new InvalidTranslatableDefinitionException("[{$class}] has a set mutator for the translated field [{$field}]. Translated values are set per locale; transform them before calling setTranslation().");
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.set_mutator', ['model' => $class, 'field' => $field]));
         }
     }
 
