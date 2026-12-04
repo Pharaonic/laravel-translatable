@@ -6,10 +6,12 @@ namespace Pharaonic\Laravel\Translatable\Tests\Feature;
 
 use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Facade;
+use PDOException;
 use Pharaonic\Laravel\Translatable\Contracts\FallbackPolicy;
 use Pharaonic\Laravel\Translatable\Exceptions\TranslationSchemaException;
 use Pharaonic\Laravel\Translatable\Exceptions\UnknownTranslatableFieldException;
@@ -18,6 +20,7 @@ use Pharaonic\Laravel\Translatable\Tests\Fixtures\Article;
 use Pharaonic\Laravel\Translatable\Tests\Fixtures\Category;
 use Pharaonic\Laravel\Translatable\Tests\Fixtures\ColumnsPage;
 use Pharaonic\Laravel\Translatable\Tests\Fixtures\JsonPage;
+use Pharaonic\Laravel\Translatable\Tests\Fixtures\MappedPage;
 use Pharaonic\Laravel\Translatable\Tests\Fixtures\Post;
 use Pharaonic\Laravel\Translatable\Tests\Fixtures\TablePage;
 use Pharaonic\Laravel\Translatable\Tests\Fixtures\TypedItem;
@@ -240,4 +243,101 @@ test('regional and script locale tags keep their spelling', function () {
     $page->setTranslation('title', 'zh-Hant-TW', '你好')->setTranslation('title', 'pt_BR', 'Olá')->save();
 
     $this->assertSame(['pt_BR' => 'Olá', 'zh-Hant-TW' => '你好'], $page->fresh()->getTranslations('title'));
+});
+test('the table mapping methods choose the model table and foreign key', function () {
+    $page = new MappedPage(['slug' => 'mapped']);
+    $page->setTranslation('title', 'en', 'Mapped')->setTranslation('title', 'ar', 'Murattab')->save();
+
+    $this->assertSame(2, DB::table('table_page_translations')->where('table_page_id', $page->getKey())->count());
+    $this->assertSame('Mapped', TablePage::query()->findOrFail($page->getKey())->getTranslation('title', 'en'), 'The conventional model reads the same rows.');
+    $this->assertSame(1, MappedPage::query()->whereTranslation('title', 'Murattab', 'ar')->count());
+
+    $page->delete();
+    $this->assertSame(0, DB::table('table_page_translations')->count());
+});
+
+/**
+ * Fail the first save of the class with the given driver error.
+ *
+ * @param  class-string<Model>  $class
+ * @param  array{0: string, 1: int, 2: string}  $errorInfo
+ * @param  list<string>  $bindings
+ */
+function integrityFailOnce(string $class, array $errorInfo = ['HY000', 1020, "Record has changed since last read in table 'json_pages'"], array $bindings = []): object
+{
+    $attempts = new class
+    {
+        public int $count = 0;
+    };
+
+    $class::saving(function () use ($attempts, $errorInfo, $bindings): void {
+        if (++$attempts->count === 1) {
+            $pdo = new PDOException('SQLSTATE['.$errorInfo[0].']: General error: '.$errorInfo[1].' '.$errorInfo[2]);
+            $pdo->errorInfo = $errorInfo;
+
+            throw new QueryException('testing', 'update json_pages set title = ?', $bindings, $pdo);
+        }
+    });
+
+    return $attempts;
+}
+
+// MariaDB 11.6+ reports a row changed since the transaction's snapshot
+// (error 1020, innodb_snapshot_isolation) instead of a deadlock.
+test('a changed since last read error is retried outside a transaction', function () {
+    $attempts = integrityFailOnce(JsonPage::class);
+
+    $page = new JsonPage(['slug' => 'retry']);
+    $page->setTranslation('title', 'en', 'Retried')->save();
+
+    $this->assertSame(2, $attempts->count);
+    $this->assertSame('Retried', JsonPage::query()->findOrFail($page->getKey())->getTranslation('title', 'en'));
+});
+
+test('a changed since last read error is rethrown inside a caller transaction', function () {
+    $attempts = integrityFailOnce(JsonPage::class);
+
+    try {
+        DB::transaction(function (): void {
+            $page = new JsonPage(['slug' => 'retry']);
+            $page->setTranslation('title', 'en', 'Not retried')->save();
+        });
+        $this->fail('The error must reach the caller, whose transaction can no longer succeed.');
+    } catch (QueryException $exception) {
+        $this->assertStringContainsString('1020', $exception->getMessage());
+    }
+
+    $this->assertSame(1, $attempts->count);
+    $this->assertSame(0, JsonPage::query()->count());
+});
+
+// Laravel appends the bindings to the exception message, so a saved value
+// quoting a conflict must not make an unrelated failure look like one.
+test('a value quoting a conflict message is not retried', function () {
+    $attempts = integrityFailOnce(JsonPage::class, ['23000', 19, 'NOT NULL constraint failed: json_pages.slug'], [
+        'Record has changed since last read; Deadlock found; deadlock detected; Lock wait timeout exceeded; database is locked',
+    ]);
+
+    try {
+        $page = new JsonPage(['slug' => 'quoted']);
+        $page->setTranslation('title', 'en', 'Record has changed since last read')->save();
+        $this->fail('An integrity error must not be retried.');
+    } catch (QueryException $exception) {
+        $this->assertStringContainsString('Record has changed since last read', $exception->getMessage());
+    }
+
+    $this->assertSame(1, $attempts->count);
+});
+
+test('a locked sqlite database is retried', function () {
+    if (DB::connection()->getDriverName() !== 'sqlite') {
+        $this->markTestSkipped('SQLite error codes.');
+    }
+
+    $attempts = integrityFailOnce(JsonPage::class, ['HY000', 5, 'database is locked']);
+
+    $page = new JsonPage(['slug' => 'locked']);
+    $page->setTranslation('title', 'en', 'Retried')->save();
+
+    $this->assertSame(2, $attempts->count);
 });

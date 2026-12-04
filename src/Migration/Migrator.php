@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Migration;
 
 use Illuminate\Database\Eloquent\Builder;
@@ -10,6 +12,9 @@ use Pharaonic\Laravel\Translatable\Data\MigrationReport;
 use Pharaonic\Laravel\Translatable\Events\TranslationsMigrated;
 use Pharaonic\Laravel\Translatable\Resolution\DefinitionResolver;
 use Pharaonic\Laravel\Translatable\Resolution\StrategyResolver;
+use Pharaonic\Laravel\Translatable\Support\EventSwitch;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
+use Pharaonic\Laravel\Translatable\Support\Translator;
 use Throwable;
 
 /**
@@ -40,7 +45,7 @@ final class Migrator
             'table' => $this->table,
             'json' => $this->json,
             'columns' => $this->columns,
-            default => throw new InvalidArgumentException(sprintf('Unknown layout "%s". Valid: %s.', $name, implode(', ', StrategyResolver::STRATEGIES))),
+            default => throw new InvalidArgumentException(MessageFormatter::format('exceptions.unknown_layout', ['name' => $name, 'valid' => implode(', ', StrategyResolver::STRATEGIES)])),
         };
     }
 
@@ -67,7 +72,7 @@ final class Migrator
             $state = $this->resumable($journal, $class, $from, $to, $options);
 
             if ($state !== null && ($state['fields'] ?? null) !== $fields) {
-                $issues[] = 'The resumed migration copies other fields; start a new one instead.';
+                $issues[] = MessageFormatter::format('console.resumed_other_fields');
             }
 
             $state ??= $journal->start($class, $from, $to, $fields);
@@ -75,7 +80,7 @@ final class Migrator
             $report->migrationId = is_string($state['id'] ?? null) ? $state['id'] : null;
 
             if ($report->migrationId === null) {
-                $issues[] = 'The migration journal holds no id.';
+                $issues[] = MessageFormatter::format('console.journal_without_id');
             }
         }
 
@@ -94,7 +99,7 @@ final class Migrator
 
             if ($unsupported !== []) {
                 $report->status = 'blocked';
-                $report->issues[] = sprintf('The %s layout cannot store the locale(s) %s found in the source.', $to, implode(', ', $unsupported));
+                $report->issues[] = MessageFormatter::format('console.unsupported_locales', ['layout' => $to, 'locales' => implode(', ', $unsupported)]);
 
                 return $report;
             }
@@ -143,7 +148,11 @@ final class Migrator
             $state['finished_at'] = date(DATE_ATOM);
             $journal->save($state);
 
-            Event::dispatch(new TranslationsMigrated($class, $from, $to, $report->migrationId, $report->records));
+            if (EventSwitch::enabled()) {
+                $event = new TranslationsMigrated($class, $from, $to, $report->migrationId, $report->records);
+
+                Translator::transactions()->afterCommit($model->getConnection(), fn () => Event::dispatch($event));
+            }
         }
 
         return $report;
@@ -197,7 +206,7 @@ final class Migrator
         if ($report->mismatches > 0) {
             $report->status = 'mismatch';
         } elseif ($fields !== $this->definitions->for($model)->names()) {
-            $report->issues[] = 'Only some fields were verified; verify every field before switching the strategy.';
+            $report->issues[] = MessageFormatter::format('console.partial_verify');
         }
 
         return $report;
@@ -244,7 +253,7 @@ final class Migrator
     private function preflight(Model $model, StorageAdapter $source, StorageAdapter $target, array $ignored): array
     {
         if ($source->name() === $target->name()) {
-            return ['The source and target layouts are the same.'];
+            return [MessageFormatter::format('console.same_layouts')];
         }
 
         $issues = [...$source->preflight($model, false), ...$target->preflight($model, true)];
@@ -252,14 +261,12 @@ final class Migrator
         if ($source instanceof TableAdapter) {
             foreach ($source->extraColumns($model) as $column => $rows) {
                 if (! in_array($column, $ignored, true)) {
-                    $issues[] = sprintf(
-                        'The [%s] column of [%s] holds data in %d row(s) that the %s layout cannot store. Move it first, or pass --ignore-columns=%s to accept losing it in the target.',
-                        $column,
-                        $source->table($model),
-                        $rows,
-                        $target->name(),
-                        $column
-                    );
+                    $issues[] = MessageFormatter::format('console.extra_column_data', [
+                        'column' => $column,
+                        'table' => $source->table($model),
+                        'rows' => $rows,
+                        'layout' => $target->name(),
+                    ]);
                 }
             }
         }
@@ -279,7 +286,7 @@ final class Migrator
             $state = $journal->load($id);
 
             if ($state === null || ($state['model'] ?? null) !== $class || ($state['from'] ?? null) !== $from || ($state['to'] ?? null) !== $to) {
-                throw new InvalidArgumentException("No resumable migration [{$id}] of [{$class}] from {$from} to {$to}.");
+                throw new InvalidArgumentException(MessageFormatter::format('exceptions.no_resumable_migration', ['id' => $id, 'model' => $class, 'from' => $from, 'to' => $to]));
             }
 
             return $state;
@@ -302,7 +309,7 @@ final class Migrator
 
         foreach ($fields as $field) {
             if (! in_array($field, $all, true)) {
-                throw new InvalidArgumentException("[{$field}] is not a translatable field of [".get_class($model).'].');
+                throw new InvalidArgumentException(MessageFormatter::format('exceptions.unknown_field', ['field' => $field, 'model' => get_class($model)]));
             }
         }
 
@@ -317,7 +324,7 @@ final class Migrator
         $query = $withoutScopes ? $model->newModelQuery() : $model->newQuery();
 
         if (! $query instanceof Builder) {
-            throw new InvalidArgumentException('The records of ['.get_class($model).'] cannot be queried.');
+            throw new InvalidArgumentException(MessageFormatter::format('exceptions.records_not_queryable', ['model' => get_class($model)]));
         }
 
         // Soft-deleted records keep translations too; other global scopes (a tenant) stay applied.
@@ -338,7 +345,7 @@ final class Migrator
                 }
             }
         } catch (Throwable $exception) {
-            throw new InvalidArgumentException('The records of ['.get_class($model).'] cannot be listed: '.$exception->getMessage(), 0, $exception);
+            throw new InvalidArgumentException(MessageFormatter::format('exceptions.records_not_listable', ['model' => get_class($model), 'error' => $exception->getMessage()]), 0, $exception);
         }
 
         return $keys;
