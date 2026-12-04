@@ -8,7 +8,7 @@
 - **JSON**: the row is locked and read again, and only the changed locales are written, so concurrent writers of other locales or fields are kept.
 - **Columns**: only the changed columns are written.
 
-Deadlocks, serialization failures and MariaDB's "Record has changed since last read" (11.6 and later) are retried up to three times when the save opened the transaction. Inside your own `DB::transaction()` they are thrown to you, because your transaction can no longer succeed: retry the whole transaction. Deleting a model (not a soft delete) deletes its translation rows. A `save()` with no changes writes nothing and doesn't touch `updated_at`.
+Deadlocks, serialization failures and MariaDB's "Record has changed since last read" (11.6 and later) are retried when the save opened the transaction: it runs up to five times, with a short random pause between runs, then throws `TranslationConflictException`. Inside your own `DB::transaction()` they are thrown to you, because your transaction can no longer succeed: retry the whole transaction. Deleting a model (not a soft delete) deletes its translation rows. A `save()` with no changes writes nothing and doesn't touch `updated_at`.
 
 :::warning One Connection
 The transaction is on the model's connection. Keep a table strategy's translation model on the same connection (it inherits the model's when it has none), or its rows are written outside that transaction. The `translatable:migrate` journal in `storage/translatable/migrations` is a file, so a rolled-back chunk can still leave its journal entry; `--resume` handles that.
@@ -34,6 +34,33 @@ protected $listen = [
         \App\Listeners\ClearPageCache::class,
     ],
 ];
+```
+
+### Tests with RefreshDatabase
+
+`RefreshDatabase` runs each test inside a transaction that it opens without Laravel's transaction events and never commits. The package does not count it: in a test, the events are dispatched right after a save made outside the test's own transactions, and when the test's outermost `DB::transaction()` commits otherwise, so `Event::assertDispatched()` sees them.
+
+```php title="tests/Feature/PageTest.php"
+use App\Models\Page;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
+use Pharaonic\Laravel\Translatable\Events\TranslationSet;
+
+class PageTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_saving_a_title_dispatches_its_event(): void
+    {
+        Event::fake([TranslationSet::class]);
+
+        $page = new Page;
+        $page->slug = 'home';
+        $page->setTranslation('title', 'en', 'Hello')->save();
+
+        Event::assertDispatched(TranslationSet::class);
+    }
+}
 ```
 
 ### Turning Events Off
