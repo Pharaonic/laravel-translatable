@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Exceptions;
 
 use LogicException;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 
 final class InvalidTranslationStrategyException extends LogicException implements TranslatableException
 {
@@ -13,11 +16,6 @@ final class InvalidTranslationStrategyException extends LogicException implement
     {
         $given = is_string($value) ? "\"{$value}\"" : get_debug_type($value);
 
-        return new self(sprintf(
-            'Invalid translation strategy %s for [%s] in config("translatable.strategy"). Valid strategies: %s.',
-            $given,
-            $model,
-            implode(', ', $valid)
-        ));
+        return new self(MessageFormatter::format('exceptions.invalid_strategy', ['given' => $given, 'model' => $model, 'valid' => implode(', ', $valid)]));
     }
 }
