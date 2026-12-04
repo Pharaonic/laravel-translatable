@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Query;
 
 use Illuminate\Database\Eloquent\Builder;
@@ -7,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Pharaonic\Laravel\Translatable\Exceptions\UnsupportedTranslationQueryException;
 use Pharaonic\Laravel\Translatable\Resolution\DefinitionResolver;
 use Pharaonic\Laravel\Translatable\Resolution\LocaleColumnMapper;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 
 /**
  * JSON path extraction through the grammar ("title->en"): json_extract on
@@ -35,7 +38,7 @@ final class JsonQueryCompiler extends RowQueryCompiler
     protected function locales(Model $model, array $locales): array
     {
         if ($locales === []) {
-            throw new UnsupportedTranslationQueryException('This JSON translation condition on ['.get_class($model).'] needs a locale.');
+            throw new UnsupportedTranslationQueryException(MessageFormatter::format('exceptions.json_condition_needs_locale', ['model' => get_class($model)]));
         }
 
         return $locales;
@@ -47,7 +50,7 @@ final class JsonQueryCompiler extends RowQueryCompiler
     protected function whereValueInAnyLocale(Builder $query, Model $model, string $field, string $operator, mixed $value, string $boolean): void
     {
         if ($value === null) {
-            throw new UnsupportedTranslationQueryException('A null comparison on any locale is not supported; use whereMissingTranslation() with a locale.');
+            throw new UnsupportedTranslationQueryException(MessageFormatter::format('exceptions.null_on_any_locale'));
         }
 
         $column = $this->wrap($query, $this->column($model, $field));
@@ -60,7 +63,7 @@ final class JsonQueryCompiler extends RowQueryCompiler
                 .($numeric ? '(translatable_value + 0)' : 'translatable_value').' '.$operator.' ?) > 0',
             'pgsql' => 'exists (select 1 from json_each_text(('.$column.')::json) as translatable_values(locale, value) where '
                 .($numeric ? '(translatable_values.value)::numeric' : 'translatable_values.value').' '.$operator.' ?)',
-            default => throw new UnsupportedTranslationQueryException('A JSON condition on any locale is not supported on the '.$this->driver($query).' driver; pass a locale.'),
+            default => throw new UnsupportedTranslationQueryException(MessageFormatter::format('exceptions.json_any_locale_driver', ['driver' => $this->driver($query)])),
         };
 
         // A wrapped column, fixed SQL per driver and an allowlisted operator; the value is a binding.
