@@ -2,7 +2,6 @@
 
 All notable changes to this project are documented here.
 
-
 ## 9.3.0 - Unreleased
 
 ### Changed
