@@ -1,13 +1,26 @@
-## Upgrading from 2.x
+## Upgrade Guide
+
+Every release is listed in the [changelog](https://github.com/Pharaonic/laravel-translatable/blob/7.x/CHANGELOG.md).
+
+### From 7.1 to 7.2
+
+No code changes are needed. Check these behavior changes:
+
+- Inside your own `DB::transaction()`, `TranslationSet` and `TranslationRemoved` now wait for it to commit and are dropped when it rolls back. Before, Laravel 7 dispatched them right after the save, even when the transaction rolled back.
+- Saving inside `Model::withoutEvents()` no longer dispatches the translation events, as the documentation already said.
+- Exception messages and Artisan output follow the application locale. English stays the default; with `ar` they are in Arabic. Code that compares exception messages should compare the exception class instead.
+- New: the `translatable.events` option and `Model::withoutTranslationEvents()`. A published `config/translatable.php` works unchanged; `events` defaults to `true`.
+
+### From 2.x
 
 The table strategy is the default and keeps the 2.x storage, so an existing database needs no migration. Make these changes, then run your tests.
 
-### Configuration
+### From 2.x: Configuration
 
-- The configuration is `config/translatable.php` with one key, `strategy`. `config/Pharaonic/translatable.php` is no longer published or read.
+- The configuration is `config/translatable.php` (`strategy`, and `events` from 7.2). `config/Pharaonic/translatable.php` is no longer published or read.
 - 2.x fell back to `config('Pharaonic.translatable.default')` or `en`. Set `app.fallback_locale` to that locale instead.
 
-### Models
+### From 2.x: Models
 
 - Rename `$translatableAttributes` to `$translatables`. The old name is deprecated but still read when `$translatables` is missing.
 - `$fillable` is no longer changed for you. Add `locale` (or your `$translationsKey`) or the translated fields yourself.
@@ -16,7 +29,7 @@ The table strategy is the default and keeps the 2.x storage, so an existing data
 - A translated field cannot have a set mutator. Transform the value before setting it.
 - `translations` and `locales` cannot be translated field names.
 
-### Behavior
+### From 2.x: Behavior
 
 - `$post->title` reads the current locale on every access, and setting it now stores the value on `save()` (2.x dropped it).
 - Translated values are no longer raw attributes: use `getDirtyTranslations()`, `isTranslationDirty()` and `wasTranslationChanged()` instead of `getDirty()`.

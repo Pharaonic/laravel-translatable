@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Migration;
 
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 use RuntimeException;
 
 /**
@@ -86,7 +89,7 @@ final class Journal
         $id = $state['id'] ?? null;
 
         if (! is_string($id)) {
-            throw new InvalidArgumentException('A journal state needs an id.');
+            throw new InvalidArgumentException(MessageFormatter::format('exceptions.journal_state_without_id'));
         }
 
         $this->write($this->path($id, '.json'), (string) json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), false);
@@ -170,7 +173,7 @@ final class Journal
     private function path(string $id, string $suffix): string
     {
         if (preg_match('/^[A-Za-z0-9_-]+$/', $id) !== 1) {
-            throw new InvalidArgumentException("Invalid migration id [{$id}].");
+            throw new InvalidArgumentException(MessageFormatter::format('exceptions.invalid_migration_id', ['id' => $id]));
         }
 
         return $this->directory.DIRECTORY_SEPARATOR.$id.$suffix;
@@ -179,11 +182,11 @@ final class Journal
     private function write(string $path, string $contents, bool $append): void
     {
         if (! is_dir($this->directory) && ! mkdir($this->directory, 0755, true) && ! is_dir($this->directory)) {
-            throw new RuntimeException("The migration journal directory [{$this->directory}] cannot be created.");
+            throw new RuntimeException(MessageFormatter::format('exceptions.journal_directory', ['directory' => $this->directory]));
         }
 
         if (file_put_contents($path, $contents, $append ? FILE_APPEND | LOCK_EX : LOCK_EX) === false) {
-            throw new RuntimeException("The migration journal [{$path}] cannot be written.");
+            throw new RuntimeException(MessageFormatter::format('exceptions.journal_write', ['path' => $path]));
         }
     }
 }

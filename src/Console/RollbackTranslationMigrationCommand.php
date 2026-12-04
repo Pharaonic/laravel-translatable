@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Console;
 
 use Illuminate\Console\Command;
 use InvalidArgumentException;
 use Pharaonic\Laravel\Translatable\Console\Concerns\InteractsWithTranslatableModels;
 use Pharaonic\Laravel\Translatable\Migration\Migrator;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 
 class RollbackTranslationMigrationCommand extends Command
 {
@@ -31,7 +34,7 @@ class RollbackTranslationMigrationCommand extends Command
         $id = $this->option('migration-id');
 
         if (! is_string($id) || $id === '') {
-            $this->error('--migration-id is required.');
+            $this->error(MessageFormatter::format('console.migration_id_required'));
 
             return 1;
         }
@@ -45,10 +48,10 @@ class RollbackTranslationMigrationCommand extends Command
         }
 
         if ($report->status === 'dry-run') {
-            $this->comment('Dry run: nothing was written. Run again with --apply to restore.');
+            $this->comment(MessageFormatter::format('console.rollback_dry_run'));
         }
 
-        $this->comment('Only the values in the journal are restored; target changes made after the migration are overwritten, and schema changes are not undone.');
+        $this->comment(MessageFormatter::format('console.rollback_note'));
 
         return $this->printReport($report);
     }
