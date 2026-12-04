@@ -39,7 +39,11 @@ use Throwable;
  */
 final class Translator
 {
-    private const ATTEMPTS = 3;
+    /**
+     * Runs of a save's transaction when it keeps conflicting. Laravel is
+     * given no attempts of its own, so this is the one budget.
+     */
+    private const ATTEMPTS = 5;
 
     public function __construct(
         private StrategyResolver $strategies,
@@ -492,6 +496,9 @@ final class Translator
                 if ($attempt >= self::ATTEMPTS) {
                     throw TranslationConflictException::afterRetries(get_class($model), $attempt, $exception);
                 }
+
+                // A short, growing, jittered pause, so racing writers stop colliding.
+                usleep(random_int(5000, 20000) * $attempt);
             } finally {
                 $this->saving($model, false);
             }
