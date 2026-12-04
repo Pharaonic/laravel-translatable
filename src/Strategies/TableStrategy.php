@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Strategies;
 
 use Illuminate\Database\Eloquent\Collection;
@@ -16,6 +18,7 @@ use Pharaonic\Laravel\Translatable\Query\TableQueryCompiler;
 use Pharaonic\Laravel\Translatable\Resolution\DefinitionResolver;
 use Pharaonic\Laravel\Translatable\Strategies\Table\TranslationsRelation;
 use Pharaonic\Laravel\Translatable\Support\CastResolver;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 use Pharaonic\Laravel\Translatable\Support\RawOriginal;
 
 /**
@@ -65,11 +68,10 @@ final class TableStrategy implements TranslationStrategy
         $class = method_exists($model, 'getTranslatableModel') ? $model->getTranslatableModel() : get_class($model).'Translation';
 
         if (! is_string($class) || ! is_subclass_of($class, Model::class)) {
-            throw new InvalidTranslatableDefinitionException(sprintf(
-                'The translation model of [%s] must be an Eloquent model, %s given.',
-                get_class($model),
-                is_string($class) ? "[{$class}]" : get_debug_type($class)
-            ));
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.translation_model_not_model', [
+                'model' => get_class($model),
+                'given' => is_string($class) ? "[{$class}]" : get_debug_type($class),
+            ]));
         }
 
         return $class;

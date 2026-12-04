@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Resolution;
 
 use Pharaonic\Laravel\Translatable\Data\TranslationDefinition;
