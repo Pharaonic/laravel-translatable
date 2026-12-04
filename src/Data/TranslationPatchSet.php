@@ -1,9 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Data;
 
 /**
  * Translation changes staged on a model until it is saved.
+ *
+ * @internal
  */
 final class TranslationPatchSet
 {

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Support;
 
 use DateTimeInterface;
@@ -171,7 +173,7 @@ final class CastResolver
         $encoded = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
 
         if ($encoded === false) {
-            throw new InvalidTranslationValueException('The translation cannot be encoded as JSON: '.json_last_error_msg());
+            throw new InvalidTranslationValueException(MessageFormatter::format('exceptions.json_encode_value', ['error' => json_last_error_msg()]));
         }
 
         return $encoded;
@@ -182,7 +184,7 @@ final class CastResolver
         $cast = interface_exists(self::CASTS_ATTRIBUTES) && is_subclass_of($type, self::CASTS_ATTRIBUTES) ? new $type : null;
 
         if (! is_object($cast) || ! method_exists($cast, $method)) {
-            throw new InvalidTranslatableDefinitionException("The translation type [{$type}] is not a custom cast.");
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.not_custom_cast', ['type' => $type]));
         }
 
         return $cast;

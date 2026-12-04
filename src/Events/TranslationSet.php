@@ -1,12 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Events;
 
 use Illuminate\Database\Eloquent\Model;
 
 /**
  * Dispatched once per field and locale whose value a save() stored, after the
- * save's transaction commits (after the outer transaction on Laravel 8.19+).
+ * outermost transaction on the model's connection commits; none when it rolls
+ * back, translatable.events is off, or inside withoutTranslationEvents().
  */
 final class TranslationSet
 {
