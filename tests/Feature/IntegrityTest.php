@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Facade;
 use PDOException;
 use Pharaonic\Laravel\Translatable\Contracts\FallbackPolicy;
+use Pharaonic\Laravel\Translatable\Exceptions\TranslationConflictException;
 use Pharaonic\Laravel\Translatable\Exceptions\TranslationSchemaException;
 use Pharaonic\Laravel\Translatable\Exceptions\UnknownTranslatableFieldException;
 use Pharaonic\Laravel\Translatable\Support\Translator;
@@ -257,21 +258,21 @@ test('the table mapping methods choose the model table and foreign key', functio
 });
 
 /**
- * Fail the first save of the class with the given driver error.
+ * Fail the first saves of the class with the given driver error.
  *
  * @param  class-string<Model>  $class
  * @param  array{0: string, 1: int, 2: string}  $errorInfo
  * @param  list<string>  $bindings
  */
-function integrityFailOnce(string $class, array $errorInfo = ['HY000', 1020, "Record has changed since last read in table 'json_pages'"], array $bindings = []): object
+function integrityFailOnce(string $class, array $errorInfo = ['HY000', 1020, "Record has changed since last read in table 'json_pages'"], array $bindings = [], int $failures = 1): object
 {
     $attempts = new class
     {
         public int $count = 0;
     };
 
-    $class::saving(function () use ($attempts, $errorInfo, $bindings): void {
-        if (++$attempts->count === 1) {
+    $class::saving(function () use ($attempts, $errorInfo, $bindings, $failures): void {
+        if (++$attempts->count <= $failures) {
             $pdo = new PDOException('SQLSTATE['.$errorInfo[0].']: General error: '.$errorInfo[1].' '.$errorInfo[2]);
             $pdo->errorInfo = $errorInfo;
 
@@ -341,4 +342,21 @@ test('a locked sqlite database is retried', function () {
     $page->setTranslation('title', 'en', 'Retried')->save();
 
     $this->assertSame(2, $attempts->count);
+});
+
+test('a save that keeps conflicting gives up after five attempts', function () {
+    $attempts = integrityFailOnce(JsonPage::class, ['40001', 1213, 'Deadlock found when trying to get lock'], [], 5);
+    $page = new JsonPage(['slug' => 'busy']);
+
+    try {
+        $page->setTranslation('title', 'en', 'Never stored')->save();
+        $this->fail('A save that keeps conflicting must give up.');
+    } catch (TranslationConflictException $exception) {
+        $this->assertInstanceOf(QueryException::class, $exception->getPrevious());
+    }
+
+    $this->assertSame(5, $attempts->count);
+    $this->assertSame(0, JsonPage::query()->count());
+    $this->assertNull($page->getKey());
+    $this->assertSame('Never stored', $page->getTranslation('title', 'en'));
 });

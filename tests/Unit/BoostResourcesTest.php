@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Pharaonic\Laravel\Translatable\Tests\Unit;
 
+use Illuminate\Support\Facades\Blade;
+
 const BOOST_ROOT = __DIR__.'/../../resources/boost';
 
 test('the guideline exists and names the skill', function () {
@@ -33,4 +35,17 @@ test('every skill has frontmatter matching its folder', function () {
         $this->assertSame(basename(dirname($path)), $fields['name'] ?? null, 'The skill name is its folder name.');
         $this->assertNotSame('', trim($fields['description'] ?? ''), 'The skill has a description.');
     }
+});
+
+// Boost renders the guideline through Blade: the code must come out as written.
+test('the guideline renders through blade with its code intact', function () {
+    $rendered = Blade::render((string) file_get_contents(BOOST_ROOT.'/guidelines/core.blade.php'));
+
+    $this->assertStringNotContainsString('@verbatim', $rendered);
+    $this->assertStringNotContainsString('@endverbatim', $rendered);
+    $this->assertStringContainsString('protected $translatables = [\'title\', \'content\'];', $rendered);
+    $this->assertStringContainsString('$post->setTranslation(\'title\', \'en\', \'Hello\')->setTranslation(\'title\', \'ar\', \'مرحبا\')->save();', $rendered);
+    $this->assertStringContainsString('Post::translated(\'ar\')->orderByTranslation(\'title\', \'asc\', \'ar\')->get();', $rendered);
+    $this->assertStringContainsString('php artisan make:translatable Post --json -m', $rendered);
+    $this->assertStringContainsString('`Model::withoutTranslationEvents(fn () => ...)`', $rendered);
 });
