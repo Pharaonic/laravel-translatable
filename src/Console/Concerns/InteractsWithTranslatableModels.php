@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Console\Concerns;
 
 use Illuminate\Database\Eloquent\Model;
@@ -7,6 +9,7 @@ use InvalidArgumentException;
 use Pharaonic\Laravel\Translatable\Data\MigrationReport;
 use Pharaonic\Laravel\Translatable\Migration\Journal;
 use Pharaonic\Laravel\Translatable\Resolution\StrategyResolver;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 
 /**
  * @internal
@@ -18,13 +21,13 @@ trait InteractsWithTranslatableModels
         $class = $this->argument('model');
 
         if (! is_string($class) || ! class_exists($class) || ! is_subclass_of($class, Model::class)) {
-            throw new InvalidArgumentException('The model argument must be an Eloquent model class, for example "App\\Models\\Post".');
+            throw new InvalidArgumentException(MessageFormatter::format('exceptions.not_a_model_class'));
         }
 
         $model = new $class;
 
         if (! method_exists($model, 'translationPatch')) {
-            throw new InvalidArgumentException("[{$class}] does not use the Translatable trait.");
+            throw new InvalidArgumentException(MessageFormatter::format('exceptions.trait_missing', ['model' => $class]));
         }
 
         return $model;
@@ -35,7 +38,7 @@ trait InteractsWithTranslatableModels
         $value = $this->option($option);
 
         if (! is_string($value) || ! in_array($value, StrategyResolver::STRATEGIES, true)) {
-            throw new InvalidArgumentException(sprintf('--%s must be one of %s.', $option, implode(', ', StrategyResolver::STRATEGIES)));
+            throw new InvalidArgumentException(MessageFormatter::format('exceptions.invalid_strategy_option', ['option' => $option, 'strategies' => implode(', ', StrategyResolver::STRATEGIES)]));
         }
 
         return $value;
@@ -66,14 +69,14 @@ trait InteractsWithTranslatableModels
             $this->line((string) json_encode($report->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         } else {
             $this->table(['', ''], [
-                ['Model', $report->model],
-                ['From → to', $report->from.' → '.$report->to],
-                ['Status', $report->status],
-                ['Migration id', $report->migrationId ?? '-'],
-                ['Records', (string) $report->records],
-                ['Values', (string) $report->values],
-                ['Changed', (string) $report->changed],
-                ['Mismatches', (string) $report->mismatches],
+                [MessageFormatter::format('console.model'), $report->model],
+                [MessageFormatter::format('console.from_to'), $report->from.' → '.$report->to],
+                [MessageFormatter::format('console.status'), $report->status],
+                [MessageFormatter::format('console.migration_id'), $report->migrationId ?? '-'],
+                [MessageFormatter::format('console.records'), (string) $report->records],
+                [MessageFormatter::format('console.values'), (string) $report->values],
+                [MessageFormatter::format('console.changed'), (string) $report->changed],
+                [MessageFormatter::format('console.mismatches'), (string) $report->mismatches],
             ]);
 
             foreach ($report->issues as $issue) {

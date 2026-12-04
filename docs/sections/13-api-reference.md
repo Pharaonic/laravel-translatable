@@ -66,6 +66,12 @@
 | `translatedSorting(string $locale, string $field, string $method = 'asc')` | 2.x: translated in the locale, sorted, then by key |
 | `withTranslations(string\|array\|null $locales = null)` | Eager load (table strategy) |
 
+### Events
+
+| Method | Description | Returns |
+| --- | --- | --- |
+| `Model::withoutTranslationEvents(callable $callback)` | Run the callback without dispatching the translation events of its changes | The callback's result |
+
 ### Classes
 
 | Class | Description |
@@ -78,7 +84,7 @@
 
 ### Exceptions
 
-Every exception implements `Exceptions\TranslatableException`.
+Every exception implements `Exceptions\TranslatableException`. Messages are in the current locale (English or Arabic), see [Configuration](#configuration).
 
 | Exception | Thrown when |
 | --- | --- |

@@ -12,7 +12,6 @@
   - [Generators](#generators)
   - [Changing Strategy](#changing-strategy)
   - [Octane & Queues](#octane)
-  - [Upgrading from 2.x](#upgrading)
 - API Reference
   - [Methods & Classes](#api-reference)
 - Examples
@@ -20,3 +19,5 @@
   - [Troubleshooting](#troubleshooting)
 - Community
   - [Contributors](#contributors)
+- Upgrades
+  - [Upgrade Guide](#upgrade-guide)
