@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## 13.3.0 - Unreleased
 
+### Added
+
+- Supports PHP 8.6.
+
 ### Changed
 
 - A save that keeps hitting a deadlock, a serialization failure, a locked SQLite database or MariaDB's "Record has changed since last read" (error 1020) now runs its transaction up to five times instead of three, with a short, growing, random pause between runs so racing writers stop colliding. It then throws `TranslationConflictException`, as before.
