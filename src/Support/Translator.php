@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Support;
 
 use Closure;
@@ -322,7 +324,7 @@ final class Translator
     {
         foreach ($values as $locale => $value) {
             if (! is_string($locale)) {
-                throw new InvalidTranslatableDefinitionException("setTranslations() expects a locale => value map for [{$field}].");
+                throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.set_translations_map', ['field' => $field]));
             }
 
             $this->set($model, $field, $locale, $value);
@@ -335,17 +337,17 @@ final class Translator
     public function fill(Model $model, mixed $payload): void
     {
         if (! is_array($payload)) {
-            throw new InvalidTranslatableDefinitionException('Translations must be given as locale => [field => value].');
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.translations_payload'));
         }
 
         foreach ($payload as $locale => $values) {
             if (! is_string($locale) || ! is_array($values)) {
-                throw new InvalidTranslatableDefinitionException('Translations must be given as locale => [field => value].');
+                throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.translations_payload'));
             }
 
             foreach ($values as $field => $value) {
                 if (! is_string($field)) {
-                    throw new InvalidTranslatableDefinitionException('Translations must be given as locale => [field => value].');
+                    throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.translations_payload'));
                 }
 
                 $this->set($model, $field, $locale, $value);
@@ -450,6 +452,8 @@ final class Translator
         $dispatcher = $model::getEventDispatcher();
         // withoutEvents() and saveQuietly() remove the dispatcher or swap in a NullDispatcher.
         $quiet = $dispatcher === null || is_a($dispatcher, 'Illuminate\\Events\\NullDispatcher');
+        // Decided now, so a save made inside a suppressed scope stays silent when an outer transaction commits later.
+        $announce = ! $quiet && EventSwitch::enabled();
         $connection = $model->getConnection();
         $previous = $patch->isEmpty() ? [] : $this->previousValues($model, $patch);
 
@@ -481,7 +485,7 @@ final class Translator
             } catch (Throwable $exception) {
                 $this->restore($model, $strategy, $state);
 
-                if (! self::isConcurrencyError($exception) || $connection->transactionLevel() > 0) {
+                if (! self::isConcurrencyError($exception, $connection->getDriverName()) || $connection->transactionLevel() > 0) {
                     throw $exception;
                 }
 
@@ -497,7 +501,7 @@ final class Translator
             return false;
         }
 
-        $this->committed($model, $patch, $previous);
+        $this->committed($model, $patch, $previous, $announce);
 
         return true;
     }
@@ -520,7 +524,7 @@ final class Translator
         $this->strategy($model)->persist($model, $patch);
 
         if (! $this->isSaving($model)) {
-            $this->committed($model, $patch, []);
+            $this->committed($model, $patch, [], EventSwitch::enabled());
         }
     }
 
@@ -593,7 +597,7 @@ final class Translator
         $patch = method_exists($model, 'translationPatch') ? $model->translationPatch() : null;
 
         if (! $patch instanceof TranslationPatchSet) {
-            throw new InvalidTranslatableDefinitionException('['.get_class($model).'] must use the Translatable trait.');
+            throw new InvalidTranslatableDefinitionException(MessageFormatter::format('exceptions.must_use_trait', ['model' => get_class($model)]));
         }
 
         return $patch;
@@ -677,7 +681,7 @@ final class Translator
     /**
      * @param  array<string, array<string, mixed>>  $previous
      */
-    private function committed(Model $model, TranslationPatchSet $patch, array $previous): void
+    private function committed(Model $model, TranslationPatchSet $patch, array $previous, bool $announce): void
     {
         $events = [];
 
@@ -707,28 +711,30 @@ final class Translator
         $this->resetPatch($model);
         $this->strategy($model)->flush($model);
 
-        if ($events === []) {
+        if (! $announce || $events === []) {
             return;
         }
 
-        $dispatch = function () use ($events) {
+        // After the outermost commit on the model's connection; dropped if it rolls back.
+        self::transactions()->afterCommit($model->getConnection(), function () use ($events): void {
             foreach ($events as $event) {
                 Event::dispatch($event);
             }
-        };
+        });
+    }
 
-        $connection = $model->getConnection();
-        $container = Container::getInstance();
-        $transactions = $container->bound('db.transactions') ? $container->make('db.transactions') : null;
+    /**
+     * Resolved from the current container on every call, like every request-bound service.
+     */
+    public static function transactions(): Transactions
+    {
+        $transactions = Container::getInstance()->make(Transactions::class);
 
-        // Inside an outer transaction, wait for its commit where Laravel tracks it (8.19+).
-        if ($connection->transactionLevel() > 0 && is_object($transactions) && method_exists($transactions, 'addCallback')) {
-            $transactions->addCallback($dispatch);
-
-            return;
+        if (! $transactions instanceof Transactions) {
+            throw new \LogicException(MessageFormatter::format('exceptions.container_must_resolve', ['class' => Transactions::class]));
         }
 
-        $dispatch();
+        return $transactions;
     }
 
     /**
@@ -751,18 +757,32 @@ final class Translator
         $strategy->restore($model, $state[4]);
     }
 
-    private static function isConcurrencyError(Throwable $exception): bool
+    private static function isConcurrencyError(Throwable $exception, string $driver): bool
     {
         if (! $exception instanceof QueryException) {
             return false;
         }
 
-        $message = $exception->getMessage();
+        // Only the driver's own error, never getMessage(): Laravel appends the SQL
+        // and its bindings, so a saved value could otherwise fake a conflict.
+        $errorInfo = is_array($exception->errorInfo) ? $exception->errorInfo : [];
+        $sqlState = isset($errorInfo[0]) && is_string($errorInfo[0]) ? $errorInfo[0] : (string) $exception->getCode();
+        $code = isset($errorInfo[1]) && (is_int($errorInfo[1]) || is_string($errorInfo[1])) ? (int) $errorInfo[1] : null;
 
-        return in_array((string) $exception->getCode(), ['40001', '40P01'], true)
-            || str_contains($message, 'Deadlock found')
-            || str_contains($message, 'deadlock detected')
-            || str_contains($message, 'Lock wait timeout exceeded')
-            || str_contains($message, 'database is locked');
+        // 40001: serialization failure or deadlock (MySQL 1213, SQL Server 1205); 40P01: PostgreSQL deadlock.
+        if (in_array($sqlState, ['40001', '40P01'], true)) {
+            return true;
+        }
+
+        // SQLITE_BUSY and SQLITE_LOCKED: "database is locked" / "database table is locked".
+        if ($driver === 'sqlite' && in_array($code, [5, 6], true)) {
+            return true;
+        }
+
+        // MySQL/MariaDB 1213 deadlock and 1205 lock wait timeout; MariaDB 11.6+
+        // (innodb_snapshot_isolation) 1020 "Record has changed since last read",
+        // a row changed since this transaction's snapshot: a fresh one succeeds.
+        // No other driver reports these codes.
+        return in_array($code, [1213, 1205, 1020], true);
     }
 }

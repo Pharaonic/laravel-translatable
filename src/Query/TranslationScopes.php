@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Query;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Pharaonic\Laravel\Translatable\Exceptions\UnsupportedTranslationQueryException;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 use Pharaonic\Laravel\Translatable\Support\Translator;
 
 /**
@@ -51,7 +54,7 @@ final class TranslationScopes
         $locales = $locale === null ? [] : [$this->translator->locale($model, $locale)];
 
         if ($boolean !== 'and' && $boolean !== 'or') {
-            throw new UnsupportedTranslationQueryException('The boolean of a translation condition must be "and" or "or".');
+            throw new UnsupportedTranslationQueryException(MessageFormatter::format('exceptions.boolean_operator'));
         }
 
         $this->compiler($model)->whereValue($query, $model, $field, Operators::normalize($operator), $value, $locales, $boolean);
@@ -76,7 +79,7 @@ final class TranslationScopes
         $operator = Operators::normalize($operator);
 
         if ($operator === 'like' || $operator === 'not like') {
-            throw new UnsupportedTranslationQueryException('whereTranslationProgress() compares numbers; LIKE is not supported.');
+            throw new UnsupportedTranslationQueryException(MessageFormatter::format('exceptions.progress_like'));
         }
 
         $this->compiler($model)->whereProgress($query, $model, $this->translator->fields($model)->required(), $this->translator->locale($model, $locale), $operator, (float) $percentage);

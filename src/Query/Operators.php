@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Query;
 
 use Pharaonic\Laravel\Translatable\Exceptions\UnsupportedTranslationQueryException;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 
 /**
  * The comparison operators translation scopes accept.
@@ -18,7 +21,7 @@ final class Operators
         $normalized = strtolower(trim($operator));
 
         if (! in_array($normalized, self::ALLOWED, true)) {
-            throw new UnsupportedTranslationQueryException(sprintf('The operator "%s" is not supported by translation scopes. Supported: %s.', $operator, implode(', ', self::ALLOWED)));
+            throw new UnsupportedTranslationQueryException(MessageFormatter::format('exceptions.unsupported_operator', ['operator' => $operator, 'supported' => implode(', ', self::ALLOWED)]));
         }
 
         return $normalized === '<>' ? '!=' : $normalized;
@@ -29,7 +32,7 @@ final class Operators
         $normalized = strtolower(trim($direction));
 
         if ($normalized !== 'asc' && $normalized !== 'desc') {
-            throw new UnsupportedTranslationQueryException('Order direction must be "asc" or "desc".');
+            throw new UnsupportedTranslationQueryException(MessageFormatter::format('exceptions.order_direction'));
         }
 
         return $normalized;

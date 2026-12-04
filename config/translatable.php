@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     /*
@@ -17,5 +19,19 @@ return [
     */
 
     'strategy' => env('TRANSLATABLE_STRATEGY', 'table'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Events
+    |--------------------------------------------------------------------------
+    |
+    | Dispatch TranslationSet, TranslationRemoved and TranslationsMigrated.
+    | They wait for the outermost transaction to commit and are dropped when
+    | it rolls back. Turn this off to dispatch none;
+    | Model::withoutTranslationEvents() suppresses them for one callback.
+    |
+    */
+
+    'events' => true,
 
 ];

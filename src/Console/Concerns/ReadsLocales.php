@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Translatable\Console\Concerns;
 
 use Illuminate\Support\Facades\Config;
 use InvalidArgumentException;
 use Pharaonic\Laravel\Translatable\Support\Locales;
+use Pharaonic\Laravel\Translatable\Support\MessageFormatter;
 
 /**
  * @internal
@@ -31,14 +34,14 @@ trait ReadsLocales
             }
 
             if (! Locales::isWellFormed($locale)) {
-                throw new InvalidArgumentException("\"{$locale}\" is not a valid locale.");
+                throw new InvalidArgumentException(MessageFormatter::format('exceptions.invalid_locale_option', ['locale' => $locale]));
             }
 
             $valid[$locale] = true;
         }
 
         if ($valid === []) {
-            throw new InvalidArgumentException('Pass the locales with --locales=en,ar.');
+            throw new InvalidArgumentException(MessageFormatter::format('exceptions.locales_required'));
         }
 
         return array_map('strval', array_keys($valid));
